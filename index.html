@@ -1270,32 +1270,66 @@ const Travel = {
     this.geocode(it);          // 地名 → 经纬度，成功后地球上有它的点
   },
 
-  /** 地名转坐标（Open-Meteo 免费接口，实测支持中文与 CORS）。
-      失败就静默——列表照常显示，用户可稍后点「📍补定位」重试 */
-  async geocode(it){
-    try {
-      const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?name='
-        + encodeURIComponent(it.place) + '&count=1&language=zh&format=json');
-      const j = await r.json();
-      const hit = j && j.results && j.results[0];
-      if (!hit) return;
-      const cur = Store.list('travel').find(x => x.id === it.id);
-      if (!cur || cur.lat != null) return;      // 只补没有坐标的，不覆盖已有
-      cur.lat = hit.latitude; cur.lon = hit.longitude;
-      cur.cc = hit.country_code || '';
-      cur.geoName = [hit.name, hit.admin1, hit.country].filter(Boolean).join(' · ');
-      Store.upsert('travel', cur);
-      this.render();
-      Globe.refresh();
-    } catch(e){ /* 离线静默 */ }
+  /** 地名转坐标：双源 + 拆词降级（2026-12-01 修复「江西省九江市永修县」定位失败）。
+      Open-Meteo（GeoNames）对知名景点/世界地名准，但中文县名覆盖差——实测
+      「永修县」「永修」都查不到，拼音 Yongxiu 还会错配到浙江同名小镇；
+      Photon（OSM）对中文行政区划准，但不吃「江西省九江市永修县」这种全称。
+      策略：查询词 = 原文 + 按行政区后缀拆出的短名（细→粗），
+      每个词先问 Open-Meteo 再问 Photon，谁先命中用谁。
+      loud=true（手动补定位）时给出成败反馈；保存时的自动定位保持静默。 */
+  async geocode(it, loud){
+    // "江西省九江市永修县" → ["永修县","九江市","江西省"]（细 → 粗）
+    const segs = (it.place || '').split(/(?:省|市|自治区|特别行政区|自治州|自治县|盟|地区)+/)
+      .map(s => s.trim()).filter(Boolean).reverse();
+    const tries = [...new Set([it.place, ...segs])].filter(Boolean);
+    for (const q of tries) {
+      const hit = await this._geoOnce(q);
+      if (hit) {
+        const cur = Store.list('travel').find(x => x.id === it.id);
+        if (!cur || cur.lat != null) return true;  // 只补没有坐标的，不覆盖已有
+        cur.lat = hit.lat; cur.lon = hit.lon;
+        cur.cc = hit.cc;
+        cur.geoName = [hit.name, hit.admin1, hit.country].filter(Boolean).join(' · ');
+        Store.upsert('travel', cur);
+        this.render();
+        Globe.refresh();
+        if (loud) UI.toast('定位成功 ✓ ' + cur.geoName);
+        return true;
+      }
+    }
+    if (loud) UI.toast('没定位到「' + it.place + '」。试试把它改短，比如「永修县」「青海湖」');
+    return false;
   },
 
-  /** 手动补定位：给列表里没有坐标的条目重试一次 */
+  /** 单个查询词：Open-Meteo → Photon，谁命中返回谁（统一结构），都哑火返回 null */
+  async _geoOnce(q){
+    try {
+      const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?name='
+        + encodeURIComponent(q) + '&count=1&language=zh&format=json');
+      const j = await r.json();
+      const h = j && j.results && j.results[0];
+      if (h) return { lat: h.latitude, lon: h.longitude, cc: h.country_code || '',
+        name: h.name, admin1: h.admin1, country: h.country };
+    } catch(e){ /* 接口抽风换下家 */ }
+    try {
+      const r = await fetch('https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=1');
+      const j = await r.json();
+      const f = j && j.features && j.features[0];
+      if (f && f.geometry && Array.isArray(f.geometry.coordinates)) {
+        const p = f.properties || {};
+        return { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0],
+          cc: p.countrycode || '', name: p.name, admin1: p.state, country: p.country };
+      }
+    } catch(e){ /* 离线静默 */ }
+    return null;
+  },
+
+  /** 手动补定位：给列表里没有坐标的条目重试一次（loud，成败都有提示） */
   locate(id){
     const it = Store.list('travel').find(x => x.id === id);
     if (!it) return;
     UI.toast('正在定位 ' + it.place + '…');
-    this.geocode(it);
+    this.geocode(it, true);
   },
   del(id){
     Store.softDelete('travel', id);
