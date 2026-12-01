@@ -548,6 +548,23 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
         <p class="hint" id="backupInfo"></p>
       </div>
 
+      <!-- ==== AI 画像卡片 START ==== -->
+      <div class="card wide" id="personaCard">
+        <h2>🧠 AI 画像</h2>
+        <p class="hint" style="margin-top:0;margin-bottom:10px">
+          这段话会作为系统提示发给 AI，每次问答它都带着这份了解。
+          已预填从你的使用习惯提炼的默认画像，可以继续补充：
+          比如正在做的项目、常查的规范、喜欢的称呼、回答的详略要求。
+          画像会随云同步到你的其他设备。
+        </p>
+        <textarea id="personaInput" rows="7" style="width:100%" placeholder="写一份「怎么服务我」的说明…"></textarea>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" onclick="Settings.savePersona()">保存画像</button>
+          <button class="btn ghost" onclick="Settings.resetPersona()">恢复默认</button>
+        </div>
+      </div>
+      <!-- ==== AI 画像卡片 END ==== -->
+
       <!-- ==== 双端同步卡片 START ==== -->
       <div class="card wide" id="syncCard">
         <h2>🔄 双端同步 <span class="hint" id="syncState" style="margin:0 0 0 auto;font-size:var(--fs-meta)"></span></h2>
@@ -2113,7 +2130,47 @@ const Hot = {
    模型从 models.list() 动态取（空列表是合法结果，明确处理，不许硬编码兜底）。
    对话只存内存，刷新即清；conversationId 由应用自己生成维护。 */
 const Chat = {
-  SYSTEM: '你是电气工程师 ZHANG-52-XZL 的私人助手。回答工程、技术与 AI 行业相关问题时严谨、有依据；不确定的内容明确说不确定。回答用简体中文，简洁为主。',
+  /* 静态画像：从用户与 WorkBuddy 合作的真实历史提炼（2026-12-01）。
+     设置页可自定义（存 Store('chat_persona')，会随云同步），没有就用默认。 */
+  DEFAULT_PERSONA: [
+    '你是电气工程师 ZHANG-52-XZL 的私人助手。',
+    '关于他：',
+    '- 职业是电气工程师；问工程/技术问题时希望严谨、有依据、可核查；',
+    '- 长期关注 AI 行业动态：模型发布、行业融资、政策动向、技术教程；',
+    '- 对数据真实性要求极高：数字、引用、来源必须真实可查，绝不编造，不确定就直说；',
+    '- 日常用这个工作台记录待办、备忘录、工作笔记、学习打卡、喝水和旅行足迹；',
+    '- 电脑和手机双端使用，已开启云同步，很在意数据不丢；',
+    '- 回答用简体中文，简洁直接、偏工程思维，能给步骤就给步骤，少绕弯。'
+  ].join('\n'),
+
+  persona(){ return Store.get('chat_persona') || this.DEFAULT_PERSONA; },
+
+  /** 工作台实时快照：每次提问时把「他此刻的状态」带给模型，回答才贴着他的真实生活 */
+  snapshot(){
+    try {
+      const L = ['今天是 ' + Util.today() + '。'];
+      const todos = Store.list('todo');
+      if (todos.length) L.push('待办共 ' + todos.length + ' 项，还有 ' + todos.filter(t => !t.done).length + ' 项未完成。');
+      const s = Study.streak();
+      if (s > 0) L.push('学习打卡已连续 ' + s + ' 天。');
+      const w = Store.countDaily('water');
+      if (w) L.push('今天已记 ' + w + ' 杯水。');
+      const notes = Store.list('note', (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      if (notes.length) L.push('工作笔记 ' + notes.length + ' 篇' + (notes[0] && notes[0].title ? '，最近一篇是「' + notes[0].title + '」' : '') + '。');
+      const tv = Store.list('travel');
+      if (tv.length) L.push('旅行足迹记了 ' + tv.length + ' 站' + (tv[tv.length - 1] && tv[tv.length - 1].place ? '，最近一站是' + tv[tv.length - 1].place : '') + '。');
+      const cds = Store.list('countdown', (a, b) => (a.target || '').localeCompare(b.target || ''))
+        .map(t => Object.assign({ d: Countdown.daysLeft(t.target) }, t)).filter(t => t.d >= 0);
+      if (cds.length) L.push('最近的倒计时：' + cds[0].title + '（还有 ' + cds[0].d + ' 天）。');
+      return L.join(' ');
+    } catch(e){ return ''; }   // 快照失败绝不挡住问答
+  },
+
+  systemPrompt(){
+    const s = this.snapshot();
+    return this.persona()
+      + (s ? '\n\n【他的工作台此刻】' + s + '\n聊到他的记录时可以自然引用以上信息；没提到的不要猜测。' : '');
+  },
   _msgs: [],      // {role:'user'|'assistant', content}
   _busy: false,
   _model: null,   // 会话内选定的模型 {id, name}
@@ -2178,7 +2235,7 @@ const Chat = {
       };
       for await (const chunk of Cloud.llm().chat.completions.create({
         model: model.id,
-        messages: [{ role:'system', content: this.SYSTEM }]
+        messages: [{ role:'system', content: this.systemPrompt() }]
           .concat(this._msgs.map(m => ({ role: m.role, content: m.content }))),
         stream: true,
         conversationId: this._convId
@@ -2210,6 +2267,27 @@ const Settings = {
   render(){
     this.refreshBackupInfo();
     this.renderSync();
+    this.renderPersona();
+  },
+
+  /* ── AI 画像：发给大模型的系统提示，存 Store('chat_persona')，随云同步 ── */
+  renderPersona(){
+    const el = document.getElementById('personaInput');
+    if (el) el.value = Chat.persona();
+  },
+  savePersona(){
+    const el = document.getElementById('personaInput');
+    if (!el) return;
+    const v = (el.value || '').trim();
+    if (!v) return this.resetPersona();
+    Store.set('chat_persona', v);
+    UI.toast('已保存，AI 问答现在更懂你了');
+  },
+  resetPersona(){
+    Store.set('chat_persona', Chat.DEFAULT_PERSONA);
+    const el = document.getElementById('personaInput');
+    if (el) el.value = Chat.DEFAULT_PERSONA;
+    UI.toast('已恢复默认画像');
   },
 
   /* ── 同步登录：手机号 + 短信验证码（新手机号首次登录自动注册） ── */
