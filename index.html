@@ -454,23 +454,23 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
     </section>
     <!-- ==== 功能：旅行足迹 END ==== -->
 
-    <!-- ==== 功能：倒计时 START ==== -->
+    <!-- ==== 功能：恋爱时长（原倒计时） START ==== -->
     <section class="page" id="page-countdown">
-      <div class="page-title">倒计时</div>
-      <div class="page-sub">项目节点、考试、下一次出发</div>
+      <div class="page-title">恋爱时长</div>
+      <div class="page-sub">在一起的日子、纪念日、每一次值得倒数的大事</div>
       <div class="card wide" id="cdHeroCard">
         <div id="cdHero"></div>
       </div>
       <div class="card wide">
         <div class="row">
-          <input type="text" id="cdTitle" placeholder="事项，比如：注册电气工程师考试">
+          <input type="text" id="cdTitle" placeholder="日子名称，比如：在一起 / 第一次见面">
           <input type="date" id="cdDate" style="max-width:170px">
           <button class="btn" onclick="Countdown.add()">添加</button>
         </div>
         <div id="cdList" style="margin-top:4px"></div>
       </div>
     </section>
-    <!-- ==== 功能：倒计时 END ==== -->
+    <!-- ==== 功能：恋爱时长（原倒计时） END ==== -->
 
     <!-- ==== 功能：AI资讯 + 当日热点（合并页） START ==== -->
     <section class="page" id="page-news">
@@ -1005,7 +1005,7 @@ const App = {
     { id:'notes',     icon:'📒', name:'笔记',    onShow: () => Notes.render()     },
     { id:'study',     icon:'🔥', name:'打卡',    onShow: () => { Study.render(); Water.render(); } },
     { id:'travel',    icon:'✈️', name:'足迹',    onShow: () => { Travel.render(); Globe.wake(); } },
-    { id:'countdown', icon:'🎯', name:'倒计时',  onShow: () => Countdown.render() },
+    { id:'countdown', icon:'💕', name:'恋爱时长',  onShow: () => Countdown.render() },
     { id:'news',      icon:'📡', name:'资讯',    onShow: () => Info.tab(Info.cur) },
     { id:'chat',      icon:'💬', name:'问答',    onShow: () => Chat.render()      },
     { id:'recap',     icon:'📊', name:'复盘',    onShow: () => Recap.render()     },
@@ -2152,29 +2152,42 @@ const Countdown = {
   },
   render(){
     const list = Store.list('countdown', (a,b) => (a.target || '').localeCompare(b.target || ''));
-    // 英雄元素：最近的未来节点
-    const upcoming = list.map(t => Object.assign({ d: this.daysLeft(t.target) }, t)).filter(t => t.d >= 0);
+    /* 恋爱时长 = 正计时 + 倒计时：
+       过去的日期（正计时）→「已过 X 天」，hero 优先显示最早的那条（持续最久）；
+       未来的日期（倒计时）→「还有 X 天」，hero 在没有正计时时显示最近的一条 */
+    const rows = list.map(t => Object.assign({ d: this.daysLeft(t.target) }, t));
+    const past = rows.filter(t => t.d < 0);
+    const future = rows.filter(t => t.d >= 0);
     const hero = document.getElementById('cdHero');
-    if (hero) hero.innerHTML = upcoming.length
-      ? `<div class="hero num">${upcoming[0].d}<span class="unit">天后</span></div>
-         <p class="hint" style="margin-top:6px">${Util.esc(upcoming[0].title)} · ${Util.esc(upcoming[0].target)}</p>`
-      : '<div class="empty">没有未来的节点，加一个吧</div>';
+    if (hero) {
+      if (past.length) {
+        const h = past[0];
+        hero.innerHTML = `<div class="hero num">${-h.d}<span class="unit">天</span></div>
+          <p class="hint" style="margin-top:6px">❤ ${Util.esc(h.title)} · 从 ${Util.esc(h.target)} 到今天</p>`;
+      } else if (future.length) {
+        const h = future[0];
+        hero.innerHTML = `<div class="hero num">${h.d}<span class="unit">${h.d === 0 ? '天 · 就是今天！' : '天后'}</span></div>
+          <p class="hint" style="margin-top:6px">⏳ ${Util.esc(h.title)} · ${Util.esc(h.target)}</p>`;
+      } else {
+        hero.innerHTML = '<div class="empty">把重要的日子记下来吧</div>';
+      }
+    }
     const el = document.getElementById('cdList');
     if (el) el.innerHTML = list.length
       ? list.map(t => {
           const d = this.daysLeft(t.target);
-          const label = d > 0 ? '还有 ' + d + ' 天' : d === 0 ? '就是今天！' : '已过 ' + (-d) + ' 天';
+          const label = d > 0 ? '⏳ 还有 ' + d + ' 天' : d === 0 ? '⏳ 就是今天！' : '❤ 已经过去 ' + (-d) + ' 天';
           return `<div class="item">
             <span class="grow">${Util.esc(t.title)}<br><span class="hint" style="margin:0">${Util.esc(t.target)} · ${label}</span></span>
             <button class="del" onclick="Countdown.del('${t.id}')">✕</button>
           </div>`;
         }).join('')
-      : '<div class="empty">还没有倒计时</div>';
+      : '<div class="empty">还没有纪念日，把重要的日子记下来</div>';
   },
   add(){
     const title = (document.getElementById('cdTitle').value || '').trim();
     const target = document.getElementById('cdDate').value;
-    if (!title) return UI.toast('先填事项名称');
+    if (!title) return UI.toast('先填日子名称');
     if (!target) return UI.toast('选一个日期');
     Store.upsert('countdown', { title, target, createdAt: Date.now() });
     document.getElementById('cdTitle').value = '';
@@ -2183,7 +2196,7 @@ const Countdown = {
   },
   del(id){ Store.softDelete('countdown', id); this.render(); }
 };
-/* ==== 功能：倒计时 END ==== */
+/* ==== 功能：恋爱时长 END ==== */
 
 /* ==== 功能：资讯·热点 页内切换 START ====
    资讯和热点合并成一页，顶部板块按钮切换；记住上次看的板块 */
@@ -2368,8 +2381,11 @@ const Chat = {
       const tv = Store.list('travel');
       if (tv.length) L.push('旅行足迹记了 ' + tv.length + ' 站' + (tv[tv.length - 1] && tv[tv.length - 1].place ? '，最近一站是' + tv[tv.length - 1].place : '') + '。');
       const cds = Store.list('countdown', (a, b) => (a.target || '').localeCompare(b.target || ''))
-        .map(t => Object.assign({ d: Countdown.daysLeft(t.target) }, t)).filter(t => t.d >= 0);
-      if (cds.length) L.push('最近的倒计时：' + cds[0].title + '（还有 ' + cds[0].d + ' 天）。');
+        .map(t => Object.assign({ d: Countdown.daysLeft(t.target) }, t));
+      const fut = cds.filter(t => t.d >= 0);
+      const pas = cds.filter(t => t.d < 0);
+      if (fut.length) L.push('纪念日「' + fut[0].title + '」还有 ' + fut[0].d + ' 天。');
+      else if (pas.length) L.push('「' + pas[0].title + '」已经持续 ' + (-pas[0].d) + ' 天。');
       return L.join(' ');
     } catch(e){ return ''; }   // 快照失败绝不挡住问答
   },
