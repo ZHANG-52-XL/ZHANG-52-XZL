@@ -225,6 +225,14 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
 .globe-wrap canvas:active{cursor:grabbing}
 .globe-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   font-size:13px;color:#c9bda6;text-align:center;padding:20px;pointer-events:none;line-height:1.7}
+/* 全屏按钮（右上角悬浮） */
+.globe-fsbtn{position:absolute;top:10px;right:10px;z-index:3;width:34px;height:34px;border-radius:9px;
+  border:1px solid rgba(255,255,255,.18);background:rgba(10,14,20,.55);color:#cfe0f5;font-size:16px;line-height:1;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);transition:background .15s}
+.globe-fsbtn:hover{background:rgba(30,42,60,.78)}
+.globe-fsbtn:active{transform:scale(.94)}
+/* iPhone Safari 不支持元素全屏 API 时的 CSS 兜底：整屏覆盖 */
+.globe-wrap.fs{position:fixed;inset:0;z-index:9999;height:100vh;height:100dvh;border-radius:0;border:none}
 @media (min-width:1100px){ .globe-wrap{height:420px} }
 
 /* AI 问答气泡 */
@@ -407,6 +415,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
         <div class="globe-box">
           <div class="globe-title">ZHANG-52-XZL · <b id="globeCount">0</b> 个地方 · <span id="globeArcs">0</span> 段旅程</div>
           <div class="globe-wrap" id="globeWrap">
+            <button class="globe-fsbtn" id="globeFsBtn" onclick="Globe.toggleFs()" title="全屏观看 / 退出全屏">⛶</button>
             <div class="globe-hint" id="globeHint">打开时加载地球组件…</div>
           </div>
         </div>
@@ -415,10 +424,10 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
           <button class="btn ghost" onclick="Globe.openKaspersky()">🌐 卡巴斯基实时威胁地图 ↗</button>
         </div>
         <p class="hint">
-          拖动旋转 · 滚轮 / 双指缩放 · 点白色标记飞往该地 · 时间轴里的「🌍」也能飞。
-          旅程弧线按日期顺序串联足迹，昼夜光影与现实同步（按真实时刻计算太阳位置）。
-          保存足迹时自动把地名转成坐标（Open-Meteo 地理编码），没转成功的点「📍补定位」。
-          卡巴斯基威胁地图官方禁止被嵌入网页，所以做成了新窗口打开官方页面，数据一样是实时的。
+          拖动旋转 · 滚轮 / 双指缩放 · 右上角 ⛶ 全屏沉浸观看 · 点白色标记飞往该地 · 时间轴里的「🌍」也能飞。
+          城市灯光是 NASA 夜光卫星数据（背光面真实发亮），昼夜光影与现实同步；无人观看时地球会缓缓自转。
+          保存足迹时自动把地名转成坐标（Open-Meteo + Photon 双源，长地名自动拆词重试），
+          在现场也可以直接点「📍 记录当前位置」。
         </p>
       </div>
 
@@ -426,6 +435,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
         <input type="text" id="travelPlace" placeholder="地点，比如：青海湖">
         <div class="row" style="margin-top:8px">
           <input type="date" id="travelDate">
+          <button class="btn ghost" onclick="Travel.captureLoc()" title="用手机/电脑定位直接填坐标">📍 记录当前位置</button>
         </div>
         <textarea id="travelNote" placeholder="见闻、心得…" style="margin-top:8px"></textarea>
         <div class="row" style="margin-top:10px">
@@ -1267,7 +1277,44 @@ const Travel = {
     document.getElementById('travelPhotoHint').textContent = '';
     UI.toast('足迹已记录 ✈️');
     this.render();
-    this.geocode(it);          // 地名 → 经纬度，成功后地球上有它的点
+    if (this._pendingGeo) {
+      // 「记录当前位置」带来的真实坐标：直接写入，不用再查地名编码
+      Store.upsert('travel', { id: it.id, lat: this._pendingGeo.lat, lon: this._pendingGeo.lon, geoName: '当前位置' });
+      this._pendingGeo = null;
+      Globe.refresh();
+    } else {
+      this.geocode(it);        // 地名 → 经纬度，成功后地球上有它的点
+    }
+  },
+
+  _pendingGeo: null,
+  /** 记录当前位置：浏览器定位拿坐标，Photon 逆地理反查地名自动填进表单。
+      反查失败也保留坐标（地名降级为「我的位置」），用户可直接保存 */
+  captureLoc(){
+    if (!navigator.geolocation) return UI.toast('此浏览器不支持定位，手动填地名吧');
+    UI.toast('正在获取当前位置…请允许位置权限');
+    navigator.geolocation.getCurrentPosition(async pos => {
+      const lat = +pos.coords.latitude.toFixed(5), lon = +pos.coords.longitude.toFixed(5);
+      this._pendingGeo = { lat, lon };
+      UI.toast('定位成功 ✓（' + lat + ', ' + lon + '）正在反查地名…');
+      let name = '';
+      try {
+        const r = await fetch('https://photon.komoot.io/reverse?lat=' + lat + '&lon=' + lon + '&limit=1');
+        const j = await r.json();
+        const p = j && j.features && j.features[0] && j.features[0].properties;
+        if (p) name = [...new Set([p.state, p.county || p.city, p.name].filter(Boolean))].join('');
+      } catch(e){ /* 反查失败不影响坐标 */ }
+      const pl = document.getElementById('travelPlace');
+      if (pl && !pl.value.trim()) pl.value = name || '我的位置';
+      UI.toast(name ? '地点已填入「' + name + '」，写两句见闻点「保存足迹」即可'
+                    : '地名没查到，坐标会直接带上，直接保存即可');
+    }, err => {
+      this._pendingGeo = null;
+      const m = err.code === 1 ? '定位权限被拒绝：允许浏览器的位置权限后再点一次'
+              : err.code === 2 ? '暂时拿不到位置信号（室内/网络差），到窗边试试'
+              : '定位超时，再点一次试试';
+      UI.toast(m);
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
   },
 
   /** 地名转坐标：双源 + 拆词降级（2026-12-01 修复「江西省九江市永修县」定位失败）。
@@ -1357,11 +1404,18 @@ const Globe = {
     'https://cdn.staticfile.org/three.js/r128/three.min.js',
     'https://cdn.bootcdn.net/ajax/libs/three.js/r128/three.min.js'
   ],
-  /* 主贴图：暗色地球（视频同款气质）；备用：蓝色大理石 */
-  TEXS: [
-    'https://registry.npmmirror.com/three-globe/2.31.0/files/example/img/earth-dark.jpg',
-    'https://registry.npmmirror.com/three-globe/2.31.0/files/example/img/earth-blue-marble.jpg'
-  ],
+  /* 贴图三件套（npmmirror 实测 200 + CORS）：
+     map   —— 主底图链：暗色地球 → 蓝色大理石（全失败保留素色球+经纬线兜底）
+     night —— NASA 夜光图作为自发光贴图：城市灯光在背光面真实发亮（ Beyond Coordinates 同款气质）
+     sky   —— 银河照片做背景天球，比程序星星更有纵深 */
+  TEXS: {
+    map: [
+      'https://registry.npmmirror.com/three-globe/2.31.0/files/example/img/earth-dark.jpg',
+      'https://registry.npmmirror.com/three-globe/2.31.0/files/example/img/earth-blue-marble.jpg'
+    ],
+    night: 'https://registry.npmmirror.com/three-globe/2.31.0/files/example/img/earth-night.jpg',
+    sky:   'https://registry.npmmirror.com/three-globe/2.31.0/files/example/img/night-sky.png'
+  },
 
   wake(){
     if (this._ready) { this.paint(); return; }
@@ -1405,13 +1459,16 @@ const Globe = {
       wrap.appendChild(hint);
 
       // 暗色电影感打光：环境光压得低，主光就是「太阳」（updateSun 按真实时刻定位）
-      this._scene.add(new T.AmbientLight(0x8fa3c8, 0.38));
-      this._sun = new T.DirectionalLight(0xfff2dc, 1.35);
+      this._scene.add(new T.AmbientLight(0x8fa3c8, 0.34));
+      this._sun = new T.DirectionalLight(0xfff2dc, 1.45);
       this._scene.add(this._sun);
 
+      // 地球：暗色底图 + 夜光图自发光（城市灯光），素色兜底直到贴图就位
       this._earth = new T.Mesh(
-        new T.SphereGeometry(1, 64, 48),
-        new T.MeshPhongMaterial({ color: 0x2a3550, shininess: 6, specular: new T.Color(0x16203a) }));
+        new T.SphereGeometry(1, 96, 64),
+        new T.MeshPhongMaterial({
+          color: 0x2a3550, shininess: 6, specular: new T.Color(0x16203a),
+          emissive: new T.Color(0xffd9a2), emissiveIntensity: 0 }));   // 等 night 贴图到了再点亮
       // 贴图加载失败的兜底：极淡一层经纬线，球体轮廓依然清晰
       const wire = new T.Mesh(
         new T.SphereGeometry(1.002, 36, 24),
@@ -1419,39 +1476,77 @@ const Globe = {
       this._earth.add(wire);
       this._scene.add(this._earth);
 
-      // 大气边缘辉光（菲涅尔壳，视频里地球外圈那层蓝光）
+      // 双层大气：内层贴球边缘的青蓝菲涅尔 + 外层更大的柔和光晕
       const atmo = new T.Mesh(
-        new T.SphereGeometry(1.18, 48, 32),
+        new T.SphereGeometry(1.16, 64, 48),
         new T.ShaderMaterial({
           vertexShader: 'varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-          fragmentShader: 'varying vec3 vN; void main(){ float i = pow(max(0.0, 0.72 - dot(vN, vec3(0.0, 0.0, 1.0))), 3.5); gl_FragColor = vec4(0.32, 0.62, 0.85, 1.0) * i * 0.9; }',
+          fragmentShader: 'varying vec3 vN; void main(){ float i = pow(max(0.0, 0.62 - dot(vN, vec3(0.0, 0.0, 1.0))), 3.0); gl_FragColor = vec4(0.38, 0.68, 1.0, 1.0) * i * 1.15; }',
           blending: T.AdditiveBlending, side: T.BackSide, transparent: true, depthWrite: false
         }));
       this._scene.add(atmo);
+      const halo = new T.Mesh(
+        new T.SphereGeometry(1.34, 48, 32),
+        new T.ShaderMaterial({
+          vertexShader: 'varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+          fragmentShader: 'varying vec3 vN; void main(){ float i = pow(max(0.0, 0.52 - dot(vN, vec3(0.0, 0.0, 1.0))), 2.6); gl_FragColor = vec4(0.30, 0.55, 0.95, 1.0) * i * 0.42; }',
+          blending: T.AdditiveBlending, side: T.BackSide, transparent: true, depthWrite: false
+        }));
+      this._scene.add(halo);
 
-      // 星野：700 颗随机星点（手工球面均匀采样，老版本 three 也能用）
-      const starGeo = new T.BufferGeometry();
-      const sp = [];
-      for (let i = 0; i < 700; i++) {
-        const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2;
-        const r = Math.sqrt(1 - u * u), R = 18 + Math.random() * 14;
-        sp.push(r * Math.cos(a) * R, u * R, r * Math.sin(a) * R);
-      }
-      starGeo.setAttribute('position', new T.Float32BufferAttribute(sp, 3));
-      this._scene.add(new T.Points(starGeo,
-        new T.PointsMaterial({ color: 0xdfe8ff, size: 0.16, transparent: true, opacity: 0.8 })));
-
+      // 星野三层：远处密集小星 / 亮星柔光层（闪烁） / 几团星云色斑
       const loader = new T.TextureLoader();
       loader.setCrossOrigin('anonymous');
+      const mkStars = (n, size, color, op, rMin, rMax) => {
+        const geo = new T.BufferGeometry();
+        const p = [];
+        for (let i = 0; i < n; i++) {
+          const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2;
+          const rr = Math.sqrt(1 - u * u), R = rMin + Math.random() * (rMax - rMin);
+          p.push(rr * Math.cos(a) * R, u * R, rr * Math.sin(a) * R);
+        }
+        geo.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+        return new T.Points(geo, new T.PointsMaterial({
+          color, size, transparent: true, opacity: op, sizeAttenuation: true, depthWrite: false }));
+      };
+      this._scene.add(mkStars(1000, 0.085, 0xcdd8f0, 0.75, 16, 30));
+      this._stars2 = mkStars(90, 0.5, 0xeef2ff, 0.9, 14, 26);
+      this._stars2.material.map = this.glowTexture();
+      this._stars2.material.blending = T.AdditiveBlending;
+      this._scene.add(this._stars2);
+      [[0x2b4a8f, -12, 6, -14, 12], [0x5a3a7f, 14, -5, -10, 10], [0x1f5a6f, -8, -9, 13, 9]].forEach(([c, x, y, z, s]) => {
+        const sp = new T.Sprite(new T.SpriteMaterial({
+          map: this.glowTexture(), color: c, transparent: true, opacity: 0.10,
+          blending: T.AdditiveBlending, depthWrite: false }));
+        sp.position.set(x, y, z); sp.scale.set(s, s, 1);
+        this._scene.add(sp);
+      });
+
+      // 银河背景天球（异步加载，失败就靠程序星星撑场面）
+      loader.load(this.TEXS.sky, tex => {
+        const sky = new T.Mesh(
+          new T.SphereGeometry(38, 32, 24),
+          new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.5,
+            color: 0x7f8fb5, side: T.BackSide, depthWrite: false }));
+        this._scene.add(sky);
+      }, undefined, () => {});
+
       const tryTex = i => {
-        if (i >= this.TEXS.length) return;   // 全失败：保留素色球 + 经纬线
-        loader.load(this.TEXS[i], tex => {
+        if (i >= this.TEXS.map.length) return;   // 全失败：保留素色球 + 经纬线
+        loader.load(this.TEXS.map[i], tex => {
+          tex.anisotropy = this._renderer.capabilities.getMaxAnisotropy();
           this._earth.material.map = tex;
           this._earth.material.color.set(0xffffff);
           this._earth.material.needsUpdate = true;
         }, undefined, () => tryTex(i + 1));
       };
       tryTex(0);
+      // 夜光图独立加载：城市灯光作为自发光层，压暗不灭，夜半球也能看到灯火
+      loader.load(this.TEXS.night, tex => {
+        this._earth.material.emissiveMap = tex;
+        this._earth.material.emissiveIntensity = 0.85;
+        this._earth.material.needsUpdate = true;
+      }, undefined, () => {});
 
       this._markerGroup = new T.Group();
       this._scene.add(this._markerGroup);
@@ -1483,16 +1578,17 @@ const Globe = {
     if (!this._ready || !this._markerGroup) return;
     const T = window.THREE;
     while (this._markerGroup.children.length) this._markerGroup.remove(this._markerGroup.children[0]);
-    this._markerMeshes = []; this._comets = [];
+    this._markerMeshes = []; this._comets = []; this._pulses = [];
 
     const list = Store.list('travel')
       .filter(t => t.lat != null && t.lon != null)
       .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
+    let mi = 0;
     for (const t of list) {
       const pos = this.v3(t.lat, t.lon);
       const core = new T.Mesh(
-        new T.SphereGeometry(0.016, 10, 8),
+        new T.SphereGeometry(0.02, 12, 10),
         new T.MeshBasicMaterial({ color: 0xffffff }));
       core.position.copy(pos);
       core.userData = { place: t.place, geoName: t.geoName || '', lat: t.lat, lon: t.lon, id: t.id };
@@ -1503,9 +1599,18 @@ const Globe = {
       const glow = new T.Sprite(new T.SpriteMaterial({
         map: this.glowTexture(), color: 0xbfe3ff, transparent: true,
         blending: T.AdditiveBlending, depthWrite: false }));
-      glow.scale.set(0.11, 0.11, 1);
+      glow.scale.set(0.15, 0.15, 1);
       glow.position.copy(pos.clone().multiplyScalar(1.01));
       this._markerGroup.add(glow);
+
+      // 脉冲波纹：标记点向外扩散的光环，各点错相位
+      const pulse = new T.Sprite(new T.SpriteMaterial({
+        map: this.ringTexture(), color: 0x9ecbff, transparent: true,
+        blending: T.AdditiveBlending, depthWrite: false, opacity: 0.7 }));
+      pulse.position.copy(pos.clone().multiplyScalar(1.008));
+      pulse.scale.set(0.08, 0.08, 1);
+      this._markerGroup.add(pulse);
+      this._pulses.push({ mesh: pulse, off: (mi++) * 0.37 });
 
       // 地名标签（始终朝向相机的贴片）
       const label = this.labelSprite(t.place);
@@ -1540,14 +1645,22 @@ const Globe = {
     const c2 = vb.clone().lerp(mid, 0.55).normalize().multiplyScalar(1 + ang * 0.18);
     const curve = new T.CubicBezierCurve3(
       va.clone().multiplyScalar(1.006), c1, c2, vb.clone().multiplyScalar(1.006));
-    const line = new T.Line(
-      new T.BufferGeometry().setFromPoints(curve.getPoints(72)),
-      new T.LineBasicMaterial({ color: 0x9ecbff, transparent: true, opacity: 0.32 }));
-    this._markerGroup.add(line);
+    const pts = curve.getPoints(72);
+    // 顶点颜色渐变：出发点亮蓝，快到时沉入夜色（比一条等亮度细线更有层次）
+    const cols = [];
+    const cA = new T.Color(0xbfe3ff), cB = new T.Color(0x2e4a78);
+    for (let k = 0; k < pts.length; k++) {
+      const c = cA.clone().lerp(cB, Math.pow(k / (pts.length - 1), 1.4));
+      cols.push(c.r, c.g, c.b);
+    }
+    const geo = new T.BufferGeometry().setFromPoints(pts);
+    geo.setAttribute('color', new T.Float32BufferAttribute(cols, 3));
+    this._markerGroup.add(new T.Line(geo,
+      new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55 })));
     const comet = new T.Sprite(new T.SpriteMaterial({
       map: this.glowTexture(), color: 0xffffff, transparent: true,
       blending: T.AdditiveBlending, depthWrite: false }));
-    comet.scale.set(0.075, 0.075, 1);
+    comet.scale.set(0.09, 0.09, 1);
     this._markerGroup.add(comet);
     this._comets.push({ curve, comet, off: idx * 0.23 });
   },
@@ -1568,6 +1681,49 @@ const Globe = {
     g.fillRect(0, 0, 128, 128);
     this._glowTex = new T.CanvasTexture(cv);
     return this._glowTex;
+  },
+
+  _ringTex: null,
+  /** 环形贴图（标记点的脉冲波纹） */
+  ringTexture(){
+    const T = window.THREE;
+    if (this._ringTex) return this._ringTex;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 128;
+    const g = cv.getContext('2d');
+    const grad = g.createRadialGradient(64, 64, 30, 64, 64, 62);
+    grad.addColorStop(0, 'rgba(255,255,255,0)');
+    grad.addColorStop(0.72, 'rgba(255,255,255,.28)');
+    grad.addColorStop(0.92, 'rgba(255,255,255,.85)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    this._ringTex = new T.CanvasTexture(cv);
+    return this._ringTex;
+  },
+
+  /* ── 全屏观看：桌面/安卓走原生全屏 API，iPhone Safari 用 CSS 覆盖兜底 ── */
+  toggleFs(){
+    const wrap = document.getElementById('globeWrap');
+    if (!wrap) return;
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl) {
+      (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
+      return;
+    }
+    const rf = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
+    if (rf) {
+      try {
+        const p = rf.call(wrap);
+        if (p && p.catch) p.catch(() => this._cssFs(wrap));   // 部分机型拒绝 → CSS 兜底
+      } catch(e){ this._cssFs(wrap); }
+    } else this._cssFs(wrap);
+  },
+  _cssFs(wrap){
+    const on = wrap.classList.toggle('fs');
+    const btn = document.getElementById('globeFsBtn');
+    if (btn) btn.textContent = on ? '✕' : '⛶';
+    if (on) UI.toast('全屏中：点右上角 ✕ 或再点 ⛶ 退出');
   },
 
   /** 用 canvas 画地名标签，做成始终面向相机的 Sprite */
@@ -1596,14 +1752,17 @@ const Globe = {
   /* ── 交互：拖动旋转 / 滚轮缩放 / 双指捏合 / 轻点拾取 ── */
   bindControls(){
     const el = this._renderer.domElement;
+    const touch = () => { this._lastTouch = Date.now(); };   // 交互后暂停自转漂移几秒
     el.style.touchAction = 'none';
     el.addEventListener('pointerdown', e => {
+      touch();
       el.setPointerCapture(e.pointerId);
       this._drag = { x: e.clientX, y: e.clientY };
       this._moved = 0;
     });
     el.addEventListener('pointermove', e => {
       if (!this._drag) return;
+      touch();
       const dx = e.clientX - this._drag.x, dy = e.clientY - this._drag.y;
       this._moved += Math.abs(dx) + Math.abs(dy);
       this._lon -= dx * 0.35;
@@ -1617,21 +1776,35 @@ const Globe = {
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', () => { this._drag = null; this._pinch = null; });
     el.addEventListener('wheel', e => {
-      e.preventDefault();
+      e.preventDefault(); touch();
       this._dist = Math.max(1.6, Math.min(6, this._dist * (e.deltaY > 0 ? 1.1 : 0.9)));
     }, { passive: false });
     el.addEventListener('touchstart', e => {
+      touch();
       if (e.touches.length === 2) { this._drag = null; this._pinch = this._touchDist(e); }
     }, { passive: true });
     el.addEventListener('touchmove', e => {
       if (e.touches.length === 2 && this._pinch) {
+        touch();
         const d = this._touchDist(e);
         this._dist = Math.max(1.6, Math.min(6, this._dist * this._pinch / d));
         this._pinch = d;
       }
     }, { passive: true });
     el.addEventListener('touchend', () => { this._pinch = null; });
+    // 原生全屏进出时同步右上角按钮图标
+    document.addEventListener('fullscreenchange', () => {
+      const btn = document.getElementById('globeFsBtn');
+      const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      if (btn && !this._cssFsOn()) btn.textContent = on ? '✕' : '⛶';
+    });
+    document.addEventListener('webkitfullscreenchange', () => {
+      const btn = document.getElementById('globeFsBtn');
+      if (btn && !this._cssFsOn()) btn.textContent = document.webkitFullscreenElement ? '✕' : '⛶';
+    });
   },
+
+  _cssFsOn(){ const w = document.getElementById('globeWrap'); return !!(w && w.classList.contains('fs')); },
 
   _touchDist(e){
     const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -1729,6 +1902,17 @@ const Globe = {
     this._camera.lookAt(0, 0, 0);
     this.updateSun();
     const t = Date.now() / 1000;
+    // 无人交互时缓慢自转（等效为视角缓慢横移，约 4 分钟一圈），拖动/飞行时让位
+    if (!this._drag && !this._fly && Date.now() - (this._lastTouch || 0) > 2600) this._lon -= 0.015;
+    // 亮星闪烁
+    if (this._stars2) this._stars2.material.opacity = 0.68 + Math.sin(t * 1.9) * 0.22;
+    // 脉冲波纹：光环向外扩散并淡出
+    for (const p of this._pulses) {
+      const k = (t * 0.42 + p.off) % 1;
+      const s = 0.05 + k * 0.34;
+      p.mesh.scale.set(s, s, 1);
+      p.mesh.material.opacity = 0.72 * (1 - k);
+    }
     for (const c of this._comets) {
       const p = (t * 0.14 + c.off) % 1;
       c.comet.position.copy(c.curve.getPointAt(p));
