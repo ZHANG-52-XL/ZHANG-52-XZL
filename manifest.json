@@ -2,7 +2,7 @@
   "name": "ZHANG-52-XZL",
   "short_name": "XZL",
   "description": "电气工程师的个人工作台：待办、备忘、笔记、打卡、旅行足迹、AI 资讯与热点",
-  "start_url": "./index.html",
+  "start_url": "./index.html?sharecode=HQ4BNEBICY&src=pwa",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

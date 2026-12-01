@@ -490,7 +490,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
     <!-- ==== 功能：AI问答 START ==== -->
     <section class="page" id="page-chat">
       <div class="page-title">AI 问答</div>
-      <div class="page-sub">DeepSeek 驱动 · 技术问题、资讯解读都可以问</div>
+      <div class="page-sub">WorkBuddy 智能模型驱动 · 技术问题、资讯解读都可以问</div>
       <div class="card wide">
         <div id="chatBox" class="chatbox"></div>
         <div class="row" style="margin-top:12px">
@@ -543,51 +543,38 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
         <h2>🔄 双端同步 <span class="hint" id="syncState" style="margin:0 0 0 auto;font-size:var(--fs-meta)"></span></h2>
         <div id="syncOff">
           <p class="hint" style="margin-top:0">
-            开启后手机和电脑登同一个账号，记的东西自动对齐。<br>
+            用手机号登录后，手机和电脑记的东西自动对齐（新手机号首次登录自动注册）。<br>
             <b>数据会在你的设备和云端各存一份</b>，本地那份始终在，断网照样能记。<br>
-            云端那份是明文的——只有知道你密码的人能读，但平台运维理论上能看到。<br>
-            <b>密码忘了就进不去了，没有找回功能。</b>
+            云端数据只有登录你这个手机号才能读写，别人碰不到。<br>
+            旅行照片不参与同步（体积原因），只留在拍照那台设备上。
           </p>
-          <div style="margin-top:14px">
-            <input type="text" id="syncUser" placeholder="用户名（3-32 个字符，只用来定位你的数据）" autocomplete="username">
+          <div style="margin-top:14px;display:flex;gap:8px">
+            <input type="tel" id="syncPhone" placeholder="手机号（11 位）" maxlength="11" inputmode="numeric" autocomplete="tel" style="flex:1">
+            <button class="btn" id="syncCodeBtn" onclick="Settings.sendSyncCode()">获取验证码</button>
           </div>
-          <div style="margin-top:10px">
-            <input type="password" id="syncPass" placeholder="密码（至少 8 位）" autocomplete="new-password">
+          <p class="hint" id="syncPhoneErr" style="color:#c0392b;margin:4px 0 0;min-height:16px"></p>
+          <div style="margin-top:6px">
+            <input type="text" id="syncCode" placeholder="短信验证码" maxlength="6" inputmode="numeric" autocomplete="one-time-code">
           </div>
           <div class="row" style="margin-top:14px">
-            <button class="btn" onclick="Settings.enableSync()">开启同步</button>
+            <button class="btn" onclick="Settings.verifySync()">登录并开启同步</button>
             <button class="btn ghost" onclick="Store.exportFile()">先导出备份</button>
           </div>
-          <p class="hint">建议先导出一份备份再开——万一以后忘了密码，本地这份还在。旅行照片不参与同步（体积原因），只留在拍照那台设备上。</p>
+          <p class="hint">建议先导出一份本地备份再开——双保险。</p>
         </div>
         <div id="syncOn" style="display:none">
-          <p class="hint" style="margin-top:0">账号：<b id="syncWho" class="mono"></b><br>上次同步：<span id="syncTime"></span></p>
+          <p class="hint" style="margin-top:0">登录账号：<b id="syncWho" class="mono"></b><br>上次同步：<span id="syncTime"></span></p>
           <div class="row" style="margin-top:14px">
             <button class="btn" onclick="Sync.pull(true)">立即同步</button>
-            <button class="btn ghost" onclick="Settings.changePass()">改密码</button>
-            <button class="btn ghost" onclick="Sync.disable()">关闭同步</button>
+            <button class="btn ghost" onclick="Sync.signOut()">退出登录</button>
           </div>
           <p class="hint">
-            刚在另一台设备改的东西，这边最多等一分钟才看得到（云端缓存机制），
-            等不及就点「立即同步」。
+            刚在另一台设备改的东西，切回本页或点「立即同步」就能拉过来。
+            平时改动后几秒内自动推送，不用手动管。
           </p>
         </div>
       </div>
       <!-- ==== 双端同步卡片 END ==== -->
-
-      <!-- 联网功能接口配置 -->
-      <div class="card" id="apiCard">
-        <h2>🔑 接口配置</h2>
-        <p class="hint" style="margin-top:0;margin-bottom:12px">
-          填在这里的 key 只保存在你自己的设备上，不会上传，也<b>不会被导出到备份文件里</b>。
-        </p>
-        <div style="margin-bottom:12px">
-          <label style="font-size:14px;display:block;margin-bottom:6px">DeepSeek API Key</label>
-          <input type="password" id="key_deepseek" placeholder="粘贴你的 key（sk- 开头）">
-          <p class="hint">在 platform.deepseek.com 注册后，进「API Keys」创建。创建后只显示一次，先粘到备忘录再回来贴。部署完成后我会给你逐步指引。</p>
-        </div>
-        <button class="btn" onclick="Settings.saveKeys()">保存</button>
-      </div>
 
       <div class="card">
         <h2>⚠️ 危险操作</h2>
@@ -609,6 +596,17 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
 
 <div class="toast" id="toast"></div>
 
+<!-- WorkBuddy 云服务 SDK（同源自托管，从 npmmirror 官方包解包，无第三方 CDN 依赖） -->
+<script src="sdk/lib/index.global.js"></script>
+<script>
+  /* 云服务公开配置（activate 返回的 publicConfig；publishableKey 无权限，仅标识应用，
+     服务端按部署域名精确校验 Origin。密钥类凭据全部在服务端，前端永远只有这些公开值） */
+  window.WB_PUBLIC_CONFIG = {
+    endpoint: 'https://zxl-workbench-69134.app.workbuddy.host',
+    oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
+    publishableKey: 'wbpk_O1vuUG8s0OxuacIK8x1Bqq_NTn4j7qdi6ydShBm4QyaxvmoiWpft8rR'
+  };
+</script>
 <script>
 /* ═══════════════════════════════════════════════════════════
    Store · 存储抽象层
@@ -1892,24 +1890,31 @@ const Hot = {
 /* ==== 功能：热点 END ==== */
 
 /* ==== 功能：AI问答 START ====
-   DeepSeek API（实测支持浏览器直连）。key 走 Store.setSecret，不进备份。
-   流式输出逐字渲染，避免用户以为卡住。对话只存内存，刷新即清。 */
+   WorkBuddy 云服务免密钥大模型（cloud.llm），无需任何 API key。
+   规范要求：messages[0] 必须是应用自己的 system 提示；只支持流式（stream:true）；
+   模型从 models.list() 动态取（空列表是合法结果，明确处理，不许硬编码兜底）。
+   对话只存内存，刷新即清；conversationId 由应用自己生成维护。 */
 const Chat = {
-  ENDPOINT: 'https://api.deepseek.com/chat/completions',
-  MODEL: 'deepseek-chat',
   SYSTEM: '你是电气工程师 ZHANG-52-XZL 的私人助手。回答工程、技术与 AI 行业相关问题时严谨、有依据；不确定的内容明确说不确定。回答用简体中文，简洁为主。',
   _msgs: [],      // {role:'user'|'assistant', content}
   _busy: false,
+  _model: null,   // 会话内选定的模型 {id, name}
+  _convId: 'chat-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
+
+  async _pickModel(){
+    if (this._model) return this._model;
+    if (!Cloud.available()) throw new Error('云服务不可用，请确认网络后重试');
+    const models = await Cloud.llm().models.list();
+    if (!models.length) throw new Error('当前应用没有可用的模型（模型列表为空）');
+    const m = models.find(x => x.disabled !== true);
+    if (!m) throw new Error('当前应用的所有模型都被停用了');
+    this._model = { id: m.id, name: m.name || m.id };
+    return this._model;
+  },
 
   render(){
     const box = document.getElementById('chatBox');
     if (!box) return;
-    if (!Store.getSecret('deepseek')) {
-      box.innerHTML = `<div class="empty">还没配置 DeepSeek key<br>
-        <button class="btn" style="margin-top:10px" onclick="App.go('settings')">去设置</button><br>
-        <span class="hint" style="margin-top:8px;display:block">在 platform.deepseek.com 注册 → API Keys → 创建，约 10 分钟</span></div>`;
-      return;
-    }
     if (!this._msgs.length) {
       box.innerHTML = '<div class="empty">问我技术问题、让它帮你总结资讯都行</div>';
       return;
@@ -1921,6 +1926,7 @@ const Chat = {
 
   clear(){
     this._msgs = [];
+    this._convId = 'chat-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
     this.render();
   },
 
@@ -1932,8 +1938,6 @@ const Chat = {
 
   async send(){
     if (this._busy) return;
-    const key = Store.getSecret('deepseek');
-    if (!key) return UI.toast('先到设置里配置 DeepSeek key');
     const input = document.getElementById('chatInput');
     const text = (input.value || '').trim();
     if (!text) return;
@@ -1948,55 +1952,30 @@ const Chat = {
 
     this._busy = true;
     try {
-      const r = await fetch(this.ENDPOINT, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'Authorization': 'Bearer ' + key
-        },
-        body: JSON.stringify({
-          model: this.MODEL,
-          messages: [{ role:'system', content: this.SYSTEM }]
-            .concat(this._msgs.map(m => ({ role: m.role, content: m.content }))),
-          stream: true
-        })
-      });
-      if (r.status === 401) throw new Error('key 好像不对，去设置里检查一下');
-      if (!r.ok) throw new Error('接口暂时用不了（' + r.status + '）');
-      if (!r.body || !r.body.getReader) throw new Error('这个浏览器不支持流式输出');
-
-      const reader = r.body.getReader();
-      const dec = new TextDecoder();
-      let buf = '', acc = '';
+      const model = await this._pickModel();
+      let acc = '';
       const tail = () => {
         const el = this._tail();
         if (el) { el.textContent = acc || '…'; box.scrollTop = box.scrollHeight; }
       };
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const lines = buf.split('\n');
-        buf = lines.pop();
-        for (const line of lines) {
-          const s = line.trim();
-          if (!s.startsWith('data:')) continue;
-          const payload = s.slice(5).trim();
-          if (payload === '[DONE]') continue;
-          try {
-            const j = JSON.parse(payload);
-            const delta = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
-            if (delta) { acc += delta; tail(); }
-          } catch(e){ /* 分片不完整，等下一片 */ }
-        }
+      for await (const chunk of Cloud.llm().chat.completions.create({
+        model: model.id,
+        messages: [{ role:'system', content: this.SYSTEM }]
+          .concat(this._msgs.map(m => ({ role: m.role, content: m.content }))),
+        stream: true,
+        conversationId: this._convId
+      })) {
+        const delta = chunk.choices && chunk.choices[0] && chunk.choices[0].delta;
+        if (delta && delta.content) { acc += delta.content; tail(); }
       }
       this._msgs.push({ role:'assistant', content: acc || '（没有返回内容）' });
       this.render();
     } catch(e){
-      // 失败也要在界面上说话，不许静默
+      // 失败也要在界面上说话，不许静默。CloudOpenAIError 的信息在 e.error.message
+      const msg = (e && e.error && e.error.message) || e.message || '请求失败';
       const el = this._tail();
-      if (el) { el.className = 'msg a err'; el.textContent = e.message; }
-      else UI.toast(e.message);
+      if (el) { el.className = 'msg a err'; el.textContent = msg; }
+      else UI.toast(msg);
     } finally { this._busy = false; }
   }
 };
@@ -2007,27 +1986,74 @@ const Chat = {
    Settings · 设置页
    ═══════════════════════════════════════════════════════════ */
 const Settings = {
-  // 联网功能的 key 标识列表
-  keys: ['deepseek'],
+  _otp: null,        // { verificationId, phone, isExistingUser }，验码后即弃
+  _cdTimer: null,    // 验证码按钮倒计时
 
   render(){
     this.refreshBackupInfo();
     this.renderSync();
-    this.keys.forEach(k => {
-      const el = document.getElementById('key_' + k);
-      if (el) el.value = Store.getSecret(k) || '';
-    });
-    if (!this.keys.length) document.getElementById('apiCard')?.remove();
   },
 
-  enableSync(){
-    Sync.enable(document.getElementById('syncUser').value,
-                document.getElementById('syncPass').value);
+  /* ── 同步登录：手机号 + 短信验证码（新手机号首次登录自动注册） ── */
+
+  async sendSyncCode(){
+    const err = document.getElementById('syncPhoneErr');
+    const phone = (document.getElementById('syncPhone').value || '').trim();
+    if (!/^1\d{10}$/.test(phone)) {
+      if (err) err.textContent = '请输入 11 位大陆手机号';
+      return;
+    }
+    if (err) err.textContent = '';
+    if (!Cloud.available()) return UI.toast('云服务不可用，请确认在线状态');
+    const btn = document.getElementById('syncCodeBtn');
+    try {
+      btn.disabled = true; btn.textContent = '发送中…';
+      const ch = await Cloud.auth().sendOtp({ phone });
+      if (ch.error) throw new Error(ch.error.message || '发送失败');
+      this._otp = { verificationId: ch.data.verificationId,
+                    phone, isExistingUser: ch.data.isExistingUser };
+      UI.toast('验证码已发送，注意查收短信');
+      // 60 秒倒计时防刷
+      let left = 60;
+      btn.textContent = left + 's';
+      clearInterval(this._cdTimer);
+      this._cdTimer = setInterval(() => {
+        left--;
+        if (left <= 0) { clearInterval(this._cdTimer); btn.disabled = false; btn.textContent = '获取验证码'; }
+        else btn.textContent = left + 's';
+      }, 1000);
+    } catch(e){
+      btn.disabled = false; btn.textContent = '获取验证码';
+      if (err) err.textContent = e.message || '发送失败，请稍后再试';
+    }
   },
 
-  changePass(){
-    const np = prompt('输入新密码（至少 8 位）');
-    if (np) Sync.changePass(np);
+  async verifySync(){
+    if (!this._otp) return UI.toast('先获取验证码');
+    const code = (document.getElementById('syncCode').value || '').trim();
+    if (code.length < 4) return UI.toast('请输入短信验证码');
+    const err = document.getElementById('syncPhoneErr');
+    try {
+      const r = await Cloud.auth().verifyOtp({
+        verificationId: this._otp.verificationId,
+        token: code,
+        phone: this._otp.phone,
+        isExistingUser: this._otp.isExistingUser
+      });
+      if (r.error) throw new Error(r.error.message || '验证失败');
+      const phone = r.data?.user?.phone || this._otp.phone;
+      this._otp = null;
+      Store.set('_sync', { on:true, phone: this._mask(phone) || '已登录' });
+      await Sync.afterLogin();
+    } catch(e){
+      if (err) err.textContent = e.message || '验证失败';
+    }
+  },
+
+  _mask(p){
+    // +8613800001234 → 138****1234
+    const m = String(p || '').replace(/\D/g, '');
+    return m.length >= 11 ? m.slice(-11).replace(/^(\d{3})\d{4}/, '$1****') : p;
   },
 
   renderSync(){
@@ -2037,19 +2063,11 @@ const Settings = {
     document.getElementById('syncOff').style.display = on ? 'none' : 'block';
     document.getElementById('syncOn').style.display  = on ? 'block' : 'none';
     if (on) {
-      document.getElementById('syncWho').textContent = Sync.cfg().user;
+      document.getElementById('syncWho').textContent = Sync.cfg().phone || '已登录';
       const t = Store.get('_syncAt');
       document.getElementById('syncTime').textContent =
         t ? new Date(t).toLocaleString('zh-CN') : '还没同步过';
     }
-  },
-
-  saveKeys(){
-    this.keys.forEach(k => {
-      const el = document.getElementById('key_' + k);
-      if (el) Store.setSecret(k, el.value.trim());
-    });
-    UI.toast('已保存');
   },
 
   refreshBackupInfo(){
@@ -2062,70 +2080,83 @@ const Settings = {
 };
 
 
+/* ==== WorkBuddy 云服务门面 START ====
+   SDK 已在页面顶部以同源 <script> 引入（全局 WorkBuddyCloud）。
+   client 只在首次用到时创建；endpoint 必须显式传（规范要求，不同源回落不可靠）。 */
+const Cloud = {
+  _c: null,
+
+  client(){
+    if (!this._c) {
+      const cfg = window.WB_PUBLIC_CONFIG || {};
+      if (!cfg.endpoint || !cfg.publishableKey) throw new Error('云服务配置缺失');
+      this._c = WorkBuddyCloud.createWorkBuddyCloud({
+        endpoint: cfg.endpoint,
+        publishableKey: cfg.publishableKey,
+        oauthRelayBaseUrl: cfg.oauthRelayBaseUrl
+      });
+    }
+    return this._c;
+  },
+
+  available(){ return typeof WorkBuddyCloud !== 'undefined' && !!window.WB_PUBLIC_CONFIG; },
+
+  db(){ return this.client().database; },
+  llm(){ return this.client().llm; },
+  auth(){ return this.client().auth; }
+};
+/* ==== WorkBuddy 云服务门面 END ==== */
+
+
 /* ==== 双端同步 START ====
    三条设计红线，破了就会烧掉免费额度或者丢数据：
    1. 本地优先 —— 写入永远先落 localStorage，界面立刻变。云端是异步的。
       断网、接口抽风、额度用完，工作台照常能用，只是不同步。
    2. 绝不轮询 —— 只在「打开时 / 切回前台 / 手动刷新」拉取。
-      每 30 秒轮一次的话，一台设备一个月就是 8 万多次函数调用。
    3. 推送防抖 —— 改动后等 4 秒再推，把连续操作合并成一次请求。
-      勾 10 个待办应该是 1 次调用，不是 10 次。 */
+      勾 10 个待办应该是 1 次调用，不是 10 次。
+
+   云端形态：WorkBuddy 云数据库 sync_data 表，每个登录用户一行
+   （owner_id 由 RLS 的 auth.uid() 自动填，owner_id + store_key 唯一）。
+   登录身份由 SDK 自动携带（database 请求自动带最新 session）。 */
 const Sync = {
   DEBOUNCE: 4000,
   _timer: null,
   _busy: false,
 
-  cfg(){ return Store.get('_sync', { on:false, user:'' }); },
-  on(){ return !!this.cfg().on; },
-  pass(){ return Store.getSecret('syncPass') || ''; },
+  cfg(){ return Store.get('_sync', { on:false, phone:'' }); },
+  on(){ return !!this.cfg().on && Cloud.available(); },
 
-  async call(action, extra = {}){
-    const c = this.cfg();
-    const r = await fetch('/api/sync', {
-      method:'POST',
-      headers:{ 'content-type':'application/json' },
-      body: JSON.stringify(Object.assign({ action, user:c.user, pass:this.pass() }, extra))
-    });
-    const j = await r.json().catch(() => ({ error:'返回格式不对' }));
-    if (!r.ok) throw new Error(j.error || ('请求失败 ' + r.status));
-    return j;
+  /* ── 云端行：{ store_key:'main', payload:{...整包...} } ── */
+
+  async pullRow(){
+    const r = await Cloud.db().from('sync_data')
+      .select('payload').eq('store_key','main').limit(1);
+    if (r.error) throw new Error(r.error.message || '拉取失败');
+    return (r.data && r.data[0] && r.data[0].payload) || null;
   },
 
-  /** 开启同步：首次会把这个用户名注册下来 */
-  async enable(user, pass){
-    user = (user || '').trim().toLowerCase();
-    if (user.length < 3) return UI.toast('用户名至少 3 个字符');
-    if ((pass || '').length < 8) return UI.toast('密码至少 8 位');
-    Store.set('_sync', { on:true, user });
-    Store.setSecret('syncPass', pass);
+  async pushRow(){
+    const row = { store_key:'main', payload: Store.dump(true) };  // 图片不参与同步
+    const r = await Cloud.db().from('sync_data')
+      .upsert(row, { onConflict: 'owner_id,store_key' });
+    if (r.error) throw new Error(r.error.message || '推送失败');
+  },
+
+  /** 验证码登录成功后：先拉云端合并，再立一次云端，然后刷新页面 */
+  async afterLogin(){
+    UI.toast('登录成功，正在对齐数据…');
+    Store.set('_syncAt', Date.now());
     try {
-      const j = await this.call('push', { data: Store.dump(true) });   // push 兼注册；图片不参与同步
-      if (j.data) Store.mergeRemote(j.data);
+      const remote = await this.pullRow();
+      if (remote) Store.mergeRemote(remote);
+      await this.pushRow();          // 首次登录时云端还没数据，把本地推上去
       Store.set('_syncAt', Date.now());
-      UI.toast(j.created ? '同步已开启' : '已连上，数据已合并');
       setTimeout(() => location.reload(), 900);
     } catch(e){
-      Store.set('_sync', { on:false, user:'' });
-      Store.setSecret('syncPass', '');
-      UI.toast(e.message);
+      UI.toast('云数据对齐失败：' + e.message + '（本地数据不受影响）');
+      Settings.renderSync();
     }
-  },
-
-  disable(){
-    if (!confirm('关闭同步？本地数据一条不会少，只是不再和云端对齐。')) return;
-    Store.set('_sync', { on:false, user:'' });
-    Store.setSecret('syncPass', '');
-    UI.toast('已关闭同步');
-    Settings.render();
-  },
-
-  async changePass(np){
-    if ((np || '').length < 8) return UI.toast('新密码至少 8 位');
-    try {
-      await this.call('chpass', { newPass: np });
-      Store.setSecret('syncPass', np);
-      UI.toast('密码已改');
-    } catch(e){ UI.toast(e.message); }
   },
 
   /** 拉取并合并。失败一律静默降级——本地数据才是主的 */
@@ -2134,15 +2165,15 @@ const Sync = {
     this._busy = true;
     this.status('同步中');
     try {
-      const j = await this.call('pull');
-      const n = Store.mergeRemote(j.data || {});
+      const remote = await this.pullRow();
+      const n = Store.mergeRemote(remote || {});
       Store.set('_syncAt', Date.now());
       this.status('已同步');
       if (n) { if (loud) UI.toast('拉到 ' + n + ' 处更新'); App.refresh(); }
       else if (loud) UI.toast('已是最新');
     } catch(e){
       this.status('未同步');
-      if (loud) UI.toast(e.message.includes('NO_ACCOUNT') ? '云端还没有数据' : e.message);
+      if (loud) UI.toast(e.message);
     } finally { this._busy = false; }
   },
 
@@ -2158,8 +2189,7 @@ const Sync = {
     this._busy = true;
     this.status('同步中');
     try {
-      const j = await this.call('push', { data: Store.dump(true) });   // 图片不参与同步
-      if (j.data) Store.mergeRemote(j.data);
+      await this.pushRow();
       Store.set('_syncAt', Date.now());
       this.status('已同步');
     } catch(e){
@@ -2168,14 +2198,26 @@ const Sync = {
     } finally { this._busy = false; }
   },
 
+  async signOut(){
+    if (!confirm('退出登录？本地数据一条不会少，只是不再和云端对齐。')) return;
+    try { if (Cloud.available()) await Cloud.auth().signOut(); } catch(e){ /* 断网也必须能登出 */ }
+    Store.set('_sync', { on:false, phone:'' });
+    UI.toast('已退出登录');
+    Settings.render();
+  },
+
   status(t){
     const el = document.getElementById('syncState');
     if (el) el.textContent = t;
   },
 
   init(){
-    if (!this.on()) return;
-    this.pull();                                   // 打开时拉一次
+    if (!this.cfg().on || !Cloud.available()) return;
+    // SDK 会话持久在 localStorage；有会话直接拉，没有（被登出/过期）则静默等登录
+    Cloud.auth().getSession().then(s => {
+      if (s.error || !s.data) return;
+      this.pull();
+    });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) this.pull();           // 切回前台再拉一次。到此为止，不轮询
     });
