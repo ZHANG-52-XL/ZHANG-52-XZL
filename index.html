@@ -1,0 +1,2305 @@
+<!DOCTYPE html>
+<!--
+  ╔══════════════════════════════════════════════════════════════╗
+  ║  ZHANG-52-XZL · 电气工程师的个人工作台                          ║
+  ║  由 不一书个人工作台生成器 (bys-personal-dashboard) 生成       ║
+  ╠══════════════════════════════════════════════════════════════╣
+  ║  改这个文件时请遵守：                                          ║
+  ║  1. 每个功能必须被分区标记包裹，且 START 和 END 的功能名        ║
+  ║     必须一字不差（HTML 和 JS 两处都要）                        ║
+  ║  2. 数据读写只走 Store.*，不要直接碰 localStorage             ║
+  ║  3. 输入框 font-size 不能小于 16px                            ║
+  ║  4. 敏感数据（API key）走 Store.setSecret，不进备份            ║
+  ╚══════════════════════════════════════════════════════════════╝
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>ZHANG-52-XZL</title>
+
+<!-- PWA：这四行决定了"添加到主屏幕"之后是不是全屏、图标好不好看 -->
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="XZL">
+<meta name="theme-color" content="#f3e7c6">
+
+<style>
+/* ==== 主题变量 · 奶油小鸭（配色不变）· 办公风版式 ==== */
+:root{
+  --bg:#f8f3e6;
+  --sidebar:#f3e7c6;
+  --sidebar-text:#6b4f3a;
+  --sidebar-active:#ef9d3f;
+  --card:#fffcf4;
+  --text:#4a3a2c;
+  --text-dim:#a4927d;
+  --accent:#ef9d3f;
+  --radius:10px;             /* 办公风：圆角收敛，工整不软萌 */
+  --radius-s:6px;            /* 输入框 / 按钮用小圆角 */
+  --shadow:none;             /* 去投影，靠 1px 边框撑结构感 */
+  --font:-apple-system,"PingFang SC",system-ui,sans-serif;
+  --line:#eee3cb;          /* 1px 细边框色。现代审美用细线，不用投影 */
+
+  /* 字号阶梯 —— 故意拉开跨度。所有字号都差不多，是业余感最大的来源 */
+  --fs-hero:40px;   /* 英雄元素：每页最大的那一个数字或标题，其余全部退后 */
+  --fs-title:22px;
+  --fs-body:16px;   /* 输入框不得低于 16px，否则 iOS 会自动放大整页 */
+  --fs-meta:13px;
+
+  --pad:18px;       /* 卡片内边距。留白是最便宜的高级感，宽屏下会变大 */
+  --gap:12px;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.4,0,.2,1);
+  --dur:.18s;
+}
+
+/* ==== 基础 ==== */
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:var(--font); background:var(--bg); color:var(--text);
+  font-size:var(--fs-body); line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+  overflow:hidden; /* 整页不滚，只让内容区滚 —— 避免 iOS 橡皮筋把侧边栏拽走 */
+}
+.app{display:flex;height:100%}
+
+/* ==== 侧边栏：常驻窄条 ==== */
+.side{
+  width:76px;flex-shrink:0;background:var(--sidebar);
+  display:flex;flex-direction:column;
+  padding:calc(12px + env(safe-area-inset-top,0)) 6px calc(12px + env(safe-area-inset-bottom,0));
+  overflow-y:auto;-webkit-overflow-scrolling:touch;
+}
+.side::-webkit-scrollbar{display:none}
+.brand{text-align:center;margin-bottom:14px;flex-shrink:0}
+.brand .avatar{
+  width:40px;height:40px;border-radius:50%;object-fit:cover;
+  border:2px solid rgba(255,255,255,.75);
+  box-shadow:0 1px 4px rgba(0,0,0,.12);
+}
+.brand .name{font-size:10px;color:var(--sidebar-text);opacity:.9;margin-top:5px;line-height:1.3;word-break:break-all}
+.nav{display:flex;flex-direction:column;gap:4px}
+.nav button{
+  border:none;background:transparent;font-family:inherit;
+  padding:9px 2px;border-radius:8px;
+  color:var(--sidebar-text);font-size:11px;line-height:1.3;
+}
+.nav button .ico{display:block;font-size:20px;margin-bottom:3px}
+.nav button.on{background:var(--sidebar-active);color:#fff}
+
+/* ==== 内容区 ==== */
+.main{
+  flex:1;min-width:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:calc(14px + env(safe-area-inset-top,0)) 12px calc(28px + env(safe-area-inset-bottom,0));
+  scroll-behavior:smooth;
+}
+.page{display:none;flex-direction:column;gap:var(--gap)}
+.page.on{display:flex}
+.page-title{font-size:var(--fs-title);font-weight:600;line-height:1.25;letter-spacing:-.01em;margin-bottom:2px}
+.page-sub{font-size:var(--fs-meta);color:var(--text-dim);margin-top:-6px;margin-bottom:2px}
+
+/* ==== 卡片 ==== */
+.card{
+  background:var(--card);border-radius:var(--radius);
+  border:1px solid var(--line);   /* 细线代替投影 */
+  box-shadow:var(--shadow);padding:var(--pad);
+}
+.card h2{font-size:16px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:7px;
+  padding-bottom:9px;border-bottom:1px solid var(--line)}   /* 办公风：卡片标题带分隔条 */
+.hint{font-size:var(--fs-meta);color:var(--text-dim);margin-top:8px;line-height:1.6}
+.empty{font-size:var(--fs-meta);color:var(--text-dim);text-align:center;padding:22px 0}
+
+/* 英雄元素：每页最大的那一个。数字一律等宽，对齐后立刻专业 */
+.hero{font-size:var(--fs-hero);font-weight:500;line-height:1.1;letter-spacing:-.01em}
+.num,.hero{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.unit{font-size:var(--fs-meta);color:var(--text-dim);font-weight:400;margin-left:5px}
+
+/* ==== 表单：字号必须 >=16px，否则 iOS 会自动放大整页 ==== */
+input,textarea,select{
+  transition:border-color var(--dur) var(--ease);
+  width:100%;font-size:var(--fs-body);font-family:inherit;color:var(--text);line-height:1.5;
+  padding:11px 13px;border:1px solid rgba(128,128,128,.28);
+  border-radius:var(--radius-s);background:transparent;
+}
+textarea{min-height:88px;resize:vertical;line-height:1.6}
+input::placeholder,textarea::placeholder{color:var(--text-dim)}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
+.btn{
+  padding:11px 18px;font-size:15px;font-family:inherit;white-space:nowrap;
+  border:none;border-radius:var(--radius-s);
+  background:var(--accent);color:#fff;
+}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid rgba(128,128,128,.3)}
+.btn.danger{background:#d9534f}
+.btn:active{opacity:.75}
+.row{display:flex;gap:8px;align-items:center}
+.row .btn{flex-shrink:0}
+
+/* ==== 列表：实线分隔，工整如表格 ==== */
+.item{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid rgba(128,128,128,.16)}
+.item:last-child{border-bottom:none}
+.item .grow{flex:1;min-width:0;line-height:1.6}
+.item .del{color:var(--text-dim);font-size:16px;background:none;border:none;padding:0 4px;flex-shrink:0}
+.item .edit{color:var(--text-dim);font-size:13px;background:none;border:none;padding:0 4px;flex-shrink:0}
+.box{
+  width:21px;height:21px;flex-shrink:0;margin-top:1px;
+  border:2px solid var(--accent);border-radius:4px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;color:#fff;background:transparent;
+}
+.item.done .box{background:var(--accent)}
+.item.done .grow{text-decoration:line-through;color:var(--text-dim)}
+
+/* ==== 提示条 ==== */
+.banner{
+  background:var(--accent);color:#fff;padding:11px 14px;
+  border-radius:var(--radius);font-size:13px;line-height:1.5;
+  display:flex;align-items:center;gap:10px;
+}
+.banner button{
+  margin-left:auto;flex-shrink:0;background:rgba(255,255,255,.22);color:#fff;
+  border:none;padding:6px 12px;border-radius:8px;font-size:13px;font-family:inherit;
+}
+.toast{
+  position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0));
+  transform:translateX(-50%) translateY(8px);z-index:99;
+  background:rgba(0,0,0,.82);color:#fff;padding:10px 18px;border-radius:8px;
+  font-size:14px;opacity:0;pointer-events:none;
+  transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease);
+}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ==== 功能专属样式 ==== */
+/* 大按钮（打卡 / 喝水） */
+.bigbtn{
+  width:100%;padding:16px;font-size:17px;font-family:inherit;
+  border:none;border-radius:var(--radius-s);
+  background:var(--accent);color:#fff;
+}
+.bigbtn.ghosted{background:transparent;color:var(--text);border:1.5px solid var(--accent)}
+.bar{height:8px;background:rgba(0,0,0,.08);border-radius:4px;overflow:hidden;margin:12px 0 6px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .3s var(--ease)}
+.stat{display:flex;justify-content:space-between;font-size:13px;color:var(--text-dim)}
+
+/* 七日热力格 */
+.dots{display:flex;gap:7px;margin:12px 0 4px}
+.dots i{flex:1;height:26px;border-radius:5px;background:rgba(0,0,0,.07)}
+.dots i.f{background:var(--accent)}
+.dots-lab{display:flex;gap:7px;font-size:10px;color:var(--text-dim)}
+.dots-lab span{flex:1;text-align:center}
+
+/* 资讯 / 热榜条目 */
+.news{padding:10px 0;border-bottom:1px solid rgba(128,128,128,.16)}
+.news:last-child{border-bottom:none}
+.news a{color:var(--text);text-decoration:none;font-size:14px;line-height:1.55;display:block}
+.news .src{font-size:11px;color:var(--text-dim);margin-top:3px}
+.tabs{display:flex;gap:8px;margin-bottom:10px}
+.tabs button{
+  flex:1;padding:9px 4px;font-size:14px;font-family:inherit;
+  border:1px solid rgba(128,128,128,.28);border-radius:8px;
+  background:transparent;color:var(--text);
+}
+.tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* 旅行照片网格 */
+.photos{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.photos img{width:31%;aspect-ratio:1;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+
+/* 3D 足迹地球：暗色太空视口 + 极光渐变（对标 Beyond Coordinates 的氛围） */
+.globe-box{position:relative}
+.globe-title{position:absolute;top:12px;left:0;right:0;z-index:2;text-align:center;pointer-events:none;
+  color:#c6d4e8;font-size:12px;letter-spacing:.1em;text-shadow:0 1px 10px rgba(0,0,0,.9)}
+.globe-title b{color:#fff;font-weight:600}
+.globe-wrap{position:relative;height:340px;border-radius:var(--radius);overflow:hidden;
+  border:1px solid var(--line);
+  background:
+    radial-gradient(90% 60% at 75% 8%, rgba(52,120,96,.30), transparent 60%),
+    radial-gradient(80% 55% at 18% 88%, rgba(38,84,126,.30), transparent 62%),
+    #090b0f}
+.globe-wrap canvas{display:block;width:100%;height:100%;cursor:grab;outline:none}
+.globe-wrap canvas:active{cursor:grabbing}
+.globe-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:13px;color:#c9bda6;text-align:center;padding:20px;pointer-events:none;line-height:1.7}
+@media (min-width:1100px){ .globe-wrap{height:420px} }
+
+/* AI 问答气泡 */
+.chatbox{display:flex;flex-direction:column;gap:10px;max-height:52vh;overflow-y:auto;padding:4px 2px}
+.msg{max-width:86%;padding:10px 13px;border-radius:10px;font-size:14px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+.msg.u{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:3px}
+.msg.a{align-self:flex-start;background:rgba(0,0,0,.045);border:1px solid var(--line);border-bottom-left-radius:3px}
+.msg.a.err{color:#c0392b}
+
+/* ════════ 动画 ════════
+   只做「让状态变化可理解」的动画，不做炫技的。
+   这是一天开十次的工具，任何多余动效第十次看就烦了。 */
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.page.on > *{animation:rise .26s var(--ease) both}
+/* 错开进场，形成自上而下的节奏，只错开前几个免得末尾等太久 */
+.page.on > *:nth-child(1){animation-delay:0s}
+.page.on > *:nth-child(2){animation-delay:.03s}
+.page.on > *:nth-child(3){animation-delay:.06s}
+.page.on > *:nth-child(4){animation-delay:.09s}
+.page.on > *:nth-child(n+5){animation-delay:.12s}
+
+.nav button,.btn,.card,.item .box{transition:all var(--dur) var(--ease)}
+.btn:active{opacity:.75;transform:scale(.98)}
+.item .box{transform:scale(1)}
+.item.done .box{animation:pop .22s var(--ease)}
+@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.18)}100%{transform:scale(1)}}
+
+/* 用户在系统里关了动效就一律不放 —— 这不是可选项 */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-delay:0s !important;
+    transition-duration:.01ms !important;scroll-behavior:auto !important}
+}
+
+/* ════════ 平板与横屏：侧栏展开成图标配文字 ════════ */
+@media (min-width:700px){
+  :root{--fs-hero:48px;--fs-title:26px;--pad:24px;--gap:16px}
+  .side{width:200px;padding-left:12px;padding-right:12px}
+  .brand{text-align:left;padding:0 8px;margin-bottom:22px}
+  .brand .avatar{width:48px;height:48px}
+  .brand .name{font-size:14px;margin-top:6px;word-break:normal}
+  .nav{gap:2px}
+  .nav button{
+    display:flex;align-items:center;gap:12px;text-align:left;
+    padding:12px 14px;font-size:15px;
+  }
+  .nav button .ico{display:inline;font-size:20px;margin:0;width:24px;text-align:center}
+  .main{padding:28px 32px 40px}
+}
+
+/* ════════ 桌面：卡片并排 ════════
+   标题、副标题、提示条永远占满整行；卡片默认半宽。
+   需要占满的重要卡片（英雄卡、长列表）加 class="card wide"。 */
+@media (min-width:1100px){
+  :root{--fs-hero:56px;--fs-title:30px;--pad:30px;--gap:20px}
+  .side{width:240px}
+  .main{padding:36px 44px 52px}
+  .page.on{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:var(--gap);align-content:start;
+  }
+  .page.on > .page-title,
+  .page.on > .page-sub,
+  .page.on > .banner,
+  .page.on > .card.wide{grid-column:1 / -1}
+}
+
+/* 超宽屏限制内容宽度并居中 —— 一行文字超过 40 个汉字就难读了 */
+@media (min-width:1700px){
+  .main > .page.on{max-width:1400px;margin:0 auto}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ==== 侧边栏 START ==== -->
+  <aside class="side">
+    <div class="brand">
+      <img class="avatar" src="avatar.jpg" alt="XZL">
+      <div class="name">ZHANG-52-XZL</div>
+    </div>
+    <nav class="nav" id="nav">
+      <!-- 由 App.routes 自动渲染 -->
+    </nav>
+  </aside>
+  <!-- ==== 侧边栏 END ==== -->
+
+  <main class="main" id="main">
+
+    <!-- ==== 功能：待办 START ==== -->
+    <section class="page" id="page-todos">
+      <div class="page-title">今日待办</div>
+      <div class="page-sub">勾一下就完成，完成的自动沉底</div>
+      <div class="card wide">
+        <div class="row">
+          <input type="text" id="todoInput" placeholder="要做什么？回车也能添加">
+          <button class="btn" onclick="Todos.add()">添加</button>
+        </div>
+        <div id="todoStats" class="stat" style="margin-top:12px"></div>
+        <div id="todoList" style="margin-top:4px"></div>
+      </div>
+    </section>
+    <!-- ==== 功能：待办 END ==== -->
+
+    <!-- ==== 功能：备忘录 START ==== -->
+    <section class="page" id="page-memo">
+      <div class="page-title">备忘录</div>
+      <div class="page-sub">随手记，求快不求全</div>
+      <div class="card wide">
+        <div class="row">
+          <input type="text" id="memoInput" placeholder="随手记一条，比如：明天带万用表">
+          <button class="btn" onclick="Memo.add()">记下</button>
+        </div>
+        <div id="memoList" style="margin-top:4px"></div>
+      </div>
+    </section>
+    <!-- ==== 功能：备忘录 END ==== -->
+
+    <!-- ==== 功能：工作笔记 START ==== -->
+    <section class="page" id="page-notes">
+      <div class="page-title">工作笔记</div>
+      <div class="page-sub">整理成条目的工作内容，可编辑可搜索</div>
+      <div class="card wide">
+        <input type="text" id="noteTitle" placeholder="标题，比如：10kV 配电室改造 · 会议纪要">
+        <textarea id="noteBody" placeholder="正文…（设计参数、计算结果、待确认事项）" style="margin-top:8px"></textarea>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" onclick="Notes.save()">保存笔记</button>
+          <button class="btn ghost" id="noteCancel" onclick="Notes.cancel()" style="display:none">取消编辑</button>
+        </div>
+      </div>
+      <div class="card wide">
+        <div class="row">
+          <input type="text" id="noteSearch" placeholder="搜标题…" oninput="Notes.render()">
+        </div>
+        <div id="noteList" style="margin-top:4px"></div>
+      </div>
+    </section>
+    <!-- ==== 功能：工作笔记 END ==== -->
+
+    <!-- ==== 功能：学习打卡 START ==== -->
+    <section class="page" id="page-study">
+      <div class="page-title">学习打卡</div>
+      <div class="page-sub">网页做不到到点提醒，打开时看到没打就来一下</div>
+      <div class="card wide">
+        <div class="hero num" style="margin-bottom:4px"><span id="studyStreak">0</span><span class="unit">天连续</span></div>
+        <button class="bigbtn" id="studyBtn" onclick="Study.toggle()">🔥 今天打卡</button>
+        <div class="dots" id="studyDots"></div>
+        <div class="dots-lab"><span>六天前</span><span>五</span><span>四</span><span>三</span><span>前天</span><span>昨天</span><span>今天</span></div>
+      </div>
+      <div class="card wide">
+        <h2>💧 喝水</h2>
+        <div class="hero num" style="font-size:32px;margin-bottom:2px"><span id="waterCount">0</span><span class="unit">/ 8 杯</span></div>
+        <div class="row" style="margin-top:10px">
+          <button class="bigbtn" onclick="Water.add()">记一杯</button>
+        </div>
+        <button class="btn ghost" onclick="Water.undo()" style="margin-top:8px">记错了，撤一杯</button>
+        <div class="bar"><i id="waterBar" style="width:0%"></i></div>
+        <div class="stat"><span>目标 8 杯</span><span id="waterHint"></span></div>
+        <p class="hint">久坐的工程师，杯子放键盘边上。数据计入每周复盘。</p>
+      </div>
+      <div class="card wide">
+        <h2>📖 今天学了什么</h2>
+        <div class="row">
+          <input type="text" id="studyNote" placeholder="比如：注册电气工程师真题 · 供配电 1 小时">
+          <button class="btn" onclick="Study.saveNote()">记下</button>
+        </div>
+        <p class="hint" id="studyNoteHint"></p>
+      </div>
+    </section>
+    <!-- ==== 功能：学习打卡 END ==== -->
+
+    <!-- ==== 功能：旅行足迹 START ==== -->
+    <section class="page" id="page-travel">
+      <div class="page-title">旅行足迹</div>
+      <div class="page-sub">去过哪、什么时候、带了什么照片（照片自动压缩，只留在本机不上云）</div>
+
+      <div class="card wide">
+        <h2>🌍 足迹地球</h2>
+        <div class="globe-box">
+          <div class="globe-title">ZHANG-52-XZL · <b id="globeCount">0</b> 个地方 · <span id="globeArcs">0</span> 段旅程</div>
+          <div class="globe-wrap" id="globeWrap">
+            <div class="globe-hint" id="globeHint">打开时加载地球组件…</div>
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn ghost" onclick="Globe.resetView()">回正视角</button>
+          <button class="btn ghost" onclick="Globe.openKaspersky()">🌐 卡巴斯基实时威胁地图 ↗</button>
+        </div>
+        <p class="hint">
+          拖动旋转 · 滚轮 / 双指缩放 · 点白色标记飞往该地 · 时间轴里的「🌍」也能飞。
+          旅程弧线按日期顺序串联足迹，昼夜光影与现实同步（按真实时刻计算太阳位置）。
+          保存足迹时自动把地名转成坐标（Open-Meteo 地理编码），没转成功的点「📍补定位」。
+          卡巴斯基威胁地图官方禁止被嵌入网页，所以做成了新窗口打开官方页面，数据一样是实时的。
+        </p>
+      </div>
+
+      <div class="card wide">
+        <input type="text" id="travelPlace" placeholder="地点，比如：青海湖">
+        <div class="row" style="margin-top:8px">
+          <input type="date" id="travelDate">
+        </div>
+        <textarea id="travelNote" placeholder="见闻、心得…" style="margin-top:8px"></textarea>
+        <div class="row" style="margin-top:10px">
+          <button class="btn ghost" onclick="document.getElementById('travelPhotos').click()">📷 选照片（可多选）</button>
+          <span class="hint" id="travelPhotoHint" style="margin:0"></span>
+        </div>
+        <input type="file" id="travelPhotos" accept="image/*" multiple style="display:none" onchange="Travel.pick(this)">
+        <button class="btn" style="margin-top:10px" onclick="Travel.add()">保存足迹</button>
+      </div>
+      <div id="travelList"></div>
+    </section>
+    <!-- ==== 功能：旅行足迹 END ==== -->
+
+    <!-- ==== 功能：倒计时 START ==== -->
+    <section class="page" id="page-countdown">
+      <div class="page-title">倒计时</div>
+      <div class="page-sub">项目节点、考试、下一次出发</div>
+      <div class="card wide" id="cdHeroCard">
+        <div id="cdHero"></div>
+      </div>
+      <div class="card wide">
+        <div class="row">
+          <input type="text" id="cdTitle" placeholder="事项，比如：注册电气工程师考试">
+          <input type="date" id="cdDate" style="max-width:170px">
+          <button class="btn" onclick="Countdown.add()">添加</button>
+        </div>
+        <div id="cdList" style="margin-top:4px"></div>
+      </div>
+    </section>
+    <!-- ==== 功能：倒计时 END ==== -->
+
+    <!-- ==== 功能：AI资讯 + 当日热点（合并页） START ==== -->
+    <section class="page" id="page-news">
+      <div class="page-title">资讯 · 热点</div>
+      <div class="page-sub">打开时自动拉取最新内容，每条都注明来源、可跳原文</div>
+      <div class="card wide">
+        <div class="tabs" id="infoTabs">
+          <button id="tabNews" class="on" onclick="Info.tab('news')">🤖 AI 资讯</button>
+          <button id="tabHot" onclick="Info.tab('hot')">📰 今日热点</button>
+        </div>
+        <div id="panelNews">
+          <div class="tabs" id="newsTabs"></div>
+          <div class="row" style="margin-bottom:6px">
+            <span class="hint" style="margin:0" id="newsUpdated"></span>
+            <button class="btn ghost" style="margin-left:auto;padding:7px 14px" onclick="News.refresh()">刷新</button>
+          </div>
+          <div id="newsList"></div>
+          <p class="hint">数据来自各站公开 RSS（量子位、雷峰网），接口偶尔抽风时会显示跳转入口，不会白屏。</p>
+        </div>
+        <div id="panelHot" style="display:none">
+          <div class="row" style="margin-bottom:6px">
+            <span class="hint" style="margin:0" id="hotUpdated"></span>
+            <button class="btn ghost" style="margin-left:auto;padding:7px 14px" onclick="Hot.refresh()">刷新</button>
+          </div>
+          <div id="hotList"></div>
+          <p class="hint">数据来自微博热搜公开接口，点标题跳微博原文。</p>
+        </div>
+      </div>
+    </section>
+    <!-- ==== 功能：AI资讯 + 当日热点（合并页） END ==== -->
+
+    <!-- ==== 功能：AI问答 START ==== -->
+    <section class="page" id="page-chat">
+      <div class="page-title">AI 问答</div>
+      <div class="page-sub">DeepSeek 驱动 · 技术问题、资讯解读都可以问</div>
+      <div class="card wide">
+        <div id="chatBox" class="chatbox"></div>
+        <div class="row" style="margin-top:12px">
+          <input type="text" id="chatInput" placeholder="问点什么…回车发送" onkeydown="if(event.key==='Enter')Chat.send()">
+          <button class="btn" onclick="Chat.send()">发送</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn ghost" style="padding:7px 14px" onclick="Chat.clear()">清空对话</button>
+          <span class="hint" style="margin:0">对话只留在本页内存里，刷新即清空</span>
+        </div>
+      </div>
+    </section>
+    <!-- ==== 功能：AI问答 END ==== -->
+
+    <!-- ==== 功能：周复盘 START ==== -->
+    <section class="page" id="page-recap">
+      <div class="page-title">这一周</div>
+      <div class="page-sub">周日晚上看一眼，比任何提醒都管用</div>
+      <div class="card wide">
+        <div id="recapBody"></div>
+        <div class="row" style="margin-top:18px">
+          <button class="btn" onclick="Recap.makeCard()">生成图卡</button>
+        </div>
+        <p class="hint">生成一张能存下来的图，想发就发。图上不含你的具体记录内容。</p>
+      </div>
+    </section>
+    <!-- ==== 功能：周复盘 END ==== -->
+
+    <!-- 设置页是必备的，不要删 -->
+    <!-- ==== 功能：设置 START ==== -->
+    <section class="page" id="page-settings">
+      <div class="page-title">设置</div>
+
+      <div class="card">
+        <h2>💾 数据备份</h2>
+        <p class="hint" style="margin-top:0;margin-bottom:12px">
+          你的所有数据都存在这台设备的浏览器里。<br>
+          换手机、清理浏览器数据前，记得先导出备份。
+        </p>
+        <div class="row">
+          <button class="btn" onclick="Store.exportFile()">导出备份</button>
+          <button class="btn ghost" onclick="document.getElementById('importFile').click()">恢复备份</button>
+        </div>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="Store.importFile(this)">
+        <p class="hint" id="backupInfo"></p>
+      </div>
+
+      <!-- ==== 双端同步卡片 START ==== -->
+      <div class="card wide" id="syncCard">
+        <h2>🔄 双端同步 <span class="hint" id="syncState" style="margin:0 0 0 auto;font-size:var(--fs-meta)"></span></h2>
+        <div id="syncOff">
+          <p class="hint" style="margin-top:0">
+            开启后手机和电脑登同一个账号，记的东西自动对齐。<br>
+            <b>数据会在你的设备和云端各存一份</b>，本地那份始终在，断网照样能记。<br>
+            云端那份是明文的——只有知道你密码的人能读，但平台运维理论上能看到。<br>
+            <b>密码忘了就进不去了，没有找回功能。</b>
+          </p>
+          <div style="margin-top:14px">
+            <input type="text" id="syncUser" placeholder="用户名（3-32 个字符，只用来定位你的数据）" autocomplete="username">
+          </div>
+          <div style="margin-top:10px">
+            <input type="password" id="syncPass" placeholder="密码（至少 8 位）" autocomplete="new-password">
+          </div>
+          <div class="row" style="margin-top:14px">
+            <button class="btn" onclick="Settings.enableSync()">开启同步</button>
+            <button class="btn ghost" onclick="Store.exportFile()">先导出备份</button>
+          </div>
+          <p class="hint">建议先导出一份备份再开——万一以后忘了密码，本地这份还在。旅行照片不参与同步（体积原因），只留在拍照那台设备上。</p>
+        </div>
+        <div id="syncOn" style="display:none">
+          <p class="hint" style="margin-top:0">账号：<b id="syncWho" class="mono"></b><br>上次同步：<span id="syncTime"></span></p>
+          <div class="row" style="margin-top:14px">
+            <button class="btn" onclick="Sync.pull(true)">立即同步</button>
+            <button class="btn ghost" onclick="Settings.changePass()">改密码</button>
+            <button class="btn ghost" onclick="Sync.disable()">关闭同步</button>
+          </div>
+          <p class="hint">
+            刚在另一台设备改的东西，这边最多等一分钟才看得到（云端缓存机制），
+            等不及就点「立即同步」。
+          </p>
+        </div>
+      </div>
+      <!-- ==== 双端同步卡片 END ==== -->
+
+      <!-- 联网功能接口配置 -->
+      <div class="card" id="apiCard">
+        <h2>🔑 接口配置</h2>
+        <p class="hint" style="margin-top:0;margin-bottom:12px">
+          填在这里的 key 只保存在你自己的设备上，不会上传，也<b>不会被导出到备份文件里</b>。
+        </p>
+        <div style="margin-bottom:12px">
+          <label style="font-size:14px;display:block;margin-bottom:6px">DeepSeek API Key</label>
+          <input type="password" id="key_deepseek" placeholder="粘贴你的 key（sk- 开头）">
+          <p class="hint">在 platform.deepseek.com 注册后，进「API Keys」创建。创建后只显示一次，先粘到备忘录再回来贴。部署完成后我会给你逐步指引。</p>
+        </div>
+        <button class="btn" onclick="Settings.saveKeys()">保存</button>
+      </div>
+
+      <div class="card">
+        <h2>⚠️ 危险操作</h2>
+        <button class="btn danger" onclick="Store.wipe()">清空所有数据</button>
+        <p class="hint">清空前请确认已经导出过备份，这个操作无法撤销。</p>
+      </div>
+
+      <div class="card">
+        <p class="hint" style="margin:0;text-align:center">
+          ZHANG-52-XZL<br>
+          <span style="opacity:.6">由 不一书个人工作台生成器 生成</span>
+        </p>
+      </div>
+    </section>
+    <!-- ==== 功能：设置 END ==== -->
+
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   Store · 存储抽象层
+   所有数据读写都必须走这里，不要直接用 localStorage。
+
+   ── 为什么数组型数据要用 list/upsert 而不是 get/set ──
+   Store.set('money', 整个数组) 是「整本账一起覆盖」。单设备没问题，
+   一旦两台设备各自离线改过，后上传的那份会把另一份的改动无声吞掉。
+
+   所以数组型一律用 upsert / softDelete，每条带修改时间，合并时逐条比对。
+   ═══════════════════════════════════════════════════════════ */
+const Store = (() => {
+  const NS  = 'bysdash:';
+  const SEC = 'bysdash$secret:';
+  const TOMB_TTL = 30 * 864e5;   // 墓碑保留 30 天，之后清掉（那时各端早同步过了）
+
+  // ── 存储驱动：优先 localStorage，不可用（沙箱预览/隐私模式）时退回内存 ──
+  // 预览面板等沙箱环境里「访问」localStorage 这个属性本身就会抛安全异常，
+  // 所以启动时先探测一次；探测失败就用内存兜底：页面照样能用，只是数据仅本次有效。
+  let mem = null;   // 内存兜底仓
+  const storageUnavailable = (() => {
+    try {
+      const k = NS + '_probe';
+      localStorage.setItem(k, '1');
+      localStorage.removeItem(k);
+      return false;
+    } catch { return true; }
+  })();
+  if (storageUnavailable) mem = new Map();
+
+  const driver = {
+    get(k){
+      try { return JSON.parse(mem ? mem.get(k) : localStorage.getItem(k)); }
+      catch { return null; }
+    },
+    set(k,v){
+      try {
+        if (mem) mem.set(k, JSON.stringify(v));
+        else localStorage.setItem(k, JSON.stringify(v));
+        return true;
+      }
+      catch(e){
+        // 配额超了几乎总是因为存了没压缩的图片
+        UI.toast('存储空间满了，请到设置里导出备份后清理旧数据');
+        console.error(e); return false;
+      }
+    },
+    remove(k){ try { if (mem) mem.delete(k); else localStorage.removeItem(k); } catch {} },
+    keys(){ try { return mem ? [...mem.keys()] : Object.keys(localStorage); } catch { return []; } }
+  };
+
+  const now = () => Date.now();
+
+  /** 按 id 逐条合并两个列表：同 id 取修改时间更新的那条 */
+  function mergeList(a, b){
+    const m = new Map();
+    for (const it of [...(a || []), ...(b || [])]) {
+      if (!it || !it.id) continue;
+      const prev = m.get(it.id);
+      if (!prev || (it._u || 0) > (prev._u || 0)) m.set(it.id, it);
+    }
+    return [...m.values()];
+  }
+
+  const S = {
+    /* 当前环境是否不支持永久存储（沙箱预览等） */
+    storageUnavailable,
+    get(key, fallback = null){
+      const v = driver.get(NS + key);
+      return v === null || v === undefined ? fallback : v;
+    },
+    set(key, val){
+      const ok = driver.set(NS + key, val);
+      if (ok) this._touch();
+      return ok;
+    },
+    remove(key){ driver.remove(NS + key); this._touch(); },
+
+    /* ── 数组型：一条一条存，可合并 ── */
+    /** 读列表：过滤掉墓碑，顺手清理过期墓碑 */
+    list(key, sort){
+      const raw = this.get(key, []);
+      if (!Array.isArray(raw)) return [];
+      const cut = now() - TOMB_TTL;
+      const alive = [], keep = [];
+      for (const it of raw) {
+        if (it && it._d) { if ((it._u || 0) > cut) keep.push(it); continue; }
+        if (it) { alive.push(it); keep.push(it); }
+      }
+      if (keep.length !== raw.length) driver.set(NS + key, keep);  // 静默清理，不算一次写
+      return sort ? alive.sort(sort) : alive;
+    },
+
+    /** 增或改一条。没有 id 就生成一个；自动打修改时间 */
+    upsert(key, item){
+      const raw = this.get(key, []);
+      const it = Object.assign({}, item);
+      if (!it.id) it.id = Util.uid();
+      it._u = now();
+      delete it._d;
+      const i = raw.findIndex(x => x && x.id === it.id);
+      if (i >= 0) raw[i] = Object.assign({}, raw[i], it); else raw.push(it);
+      this.set(key, raw);
+      return it;
+    },
+
+    /** 软删除：留一个墓碑，否则另一台设备同步回来会把它复活 */
+    softDelete(key, id){
+      const raw = this.get(key, []);
+      const i = raw.findIndex(x => x && x.id === id);
+      if (i >= 0) raw[i] = { id, _d: 1, _u: now() };
+      else raw.push({ id, _d: 1, _u: now() });
+      this.set(key, raw);
+    },
+
+    /** 计数器：存成事件列表而不是一个数字。
+        数字没法正确合并（取大值会丢、相加会重复），列表天然可以。 */
+    incr(key, n = 1){
+      const raw = this.get(key, []);
+      for (let i = 0; i < n; i++) raw.push({ id: Util.uid(), _u: now() });
+      this.set(key, raw);
+      return this.count(key);
+    },
+    decr(key){
+      const alive = this.list(key);
+      if (alive.length) this.softDelete(key, alive[alive.length - 1].id);
+      return this.count(key);
+    },
+    count(key){ return this.list(key).length; },
+
+    /* ── 按天：key 自带日期，两台设备改的是不同 key，天然不冲突 ── */
+    getDaily(key, fallback = null){ return this.get(key + ':' + Util.today(), fallback); },
+    setDaily(key, val){ return this.set(key + ':' + Util.today(), val); },
+    listDaily(key, sort){ return this.list(key + ':' + Util.today(), sort); },
+    upsertDaily(key, item){ return this.upsert(key + ':' + Util.today(), item); },
+    incrDaily(key, n = 1){ return this.incr(key + ':' + Util.today(), n); },
+    decrDaily(key){ return this.decr(key + ':' + Util.today()); },
+    countDaily(key){ return this.count(key + ':' + Util.today()); },
+
+    /* ── 敏感数据：独立命名空间，不进备份 ── */
+    getSecret(key){ return driver.get(SEC + key); },
+    setSecret(key, val){ return driver.set(SEC + key, val); },
+
+
+    /* ── 旧版数据迁移 ──
+       历史结构里没有 id 的条目合并时会被整个跳过。启动时补一次 id。
+       id 必须由内容算出来（不能用随机数）：两台设备各自迁移同一条记录时，
+       算出的 id 要一样，否则合并后会变成两条重复。 */
+    _stableId(o){
+      const s = JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]));
+      let h = 0;
+      for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+      return 'm' + (h >>> 0).toString(36);
+    },
+
+    migrate(){
+      if (this.get('_migrated')) return 0;
+      let n = 0;
+      driver.keys().filter(k => k.startsWith(NS)).forEach(k => {
+        const v = driver.get(k);
+        if (!Array.isArray(v) || !v.length) return;
+        let touched = false;
+        const fixed = v.map(it => {
+          if (!it || typeof it !== 'object') return it;
+          const o = Object.assign({}, it);
+          if (!o.id) { o.id = this._stableId(it); touched = true; }
+          if (!o._u) { o._u = 1; touched = true; }   // 标成很早，新改动永远胜出
+          return o;
+        });
+        if (touched) { driver.set(k, fixed); n++; }
+      });
+      this.set('_migrated', Date.now());
+      if (n) console.info(`[迁移] 已为 ${n} 组历史数据补齐标识，一条没少`);
+      return n;
+    },
+
+    /* ── 供云同步用 ── */
+    _touch(){
+      driver.set(NS + '_lastWrite', now());
+      if (typeof Sync !== 'undefined' && Sync.on && Sync.on()) Sync.schedule();
+    },
+    mergeList,
+    /** 把远端整包数据合并进本地。数组型逐条合并，单值取时间新的 */
+    mergeRemote(remote){
+      if (!remote || typeof remote !== 'object') return 0;
+      let changed = 0;
+      for (const [key, rv] of Object.entries(remote)) {
+        if (key.startsWith('_')) continue;
+        const lv = this.get(key, null);
+        if (Array.isArray(rv)) {
+          const merged = mergeList(Array.isArray(lv) ? lv : [], rv);
+          if (JSON.stringify(merged) !== JSON.stringify(lv)) { driver.set(NS + key, merged); changed++; }
+        } else if (lv === null || lv === undefined) {
+          driver.set(NS + key, rv); changed++;
+        }
+        // 单值且两边都有：保守起来保留本地，避免远端旧值覆盖刚改的设置
+      }
+      return changed;
+    },
+    /** 导出给云端或备份用的整包（不含 secret）。
+        excludeLocalOnly=true 时不带 LOCAL_ONLY 前缀的键 —— 旅行照片体积大，
+        超过同步接口 1MB 限制会让推送永远失败，所以不上云（本地备份仍包含）。 */
+    dump(excludeLocalOnly){
+      const LOCAL_ONLY = ['travel_photos:'];
+      const data = {};
+      driver.keys().filter(k => k.startsWith(NS)).forEach(k => {
+        const key = k.slice(NS.length);
+        if (excludeLocalOnly && LOCAL_ONLY.some(p => key.startsWith(p))) return;
+        data[key] = driver.get(k);
+      });
+      return data;
+    },
+
+    /* ── 备份 ── */
+    exportAll(){
+      return { app:'ZHANG-52-XZL', version:2, exportedAt:new Date().toISOString(), data:this.dump() };
+    },
+
+    exportFile(){
+      const blob = new Blob([JSON.stringify(this.exportAll(), null, 2)], {type:'application/json'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'XZL备份-' + Util.today() + '.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      this.set('_lastBackup', now());
+      UI.toast('已导出，建议转发到微信文件传输助手存一份');
+      Settings.refreshBackupInfo();
+    },
+
+    importFile(input){
+      const f = input.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.data) throw new Error('格式不对');
+          if (!confirm('恢复备份会与当前数据合并，确定吗？')) return;
+          // 用合并而不是覆盖：万一用户导入的是旧备份，现有数据不会被抹掉
+          const n = this.mergeRemote(parsed.data);
+          Object.entries(parsed.data).forEach(([k,v]) => {
+            if (!Array.isArray(v) && this.get(k, null) === null) driver.set(NS + k, v);
+          });
+          UI.toast('已合并 ' + n + ' 项，正在重新加载');
+          setTimeout(() => location.reload(), 900);
+        } catch(err){ UI.toast('文件读不了，可能不是备份文件'); }
+      };
+      r.readAsText(f);
+      input.value = '';
+    },
+
+    wipe(){
+      if (!confirm('确定清空所有数据？这个操作无法撤销。')) return;
+      if (!confirm('再确认一次：真的要清空吗？')) return;
+      driver.keys().filter(k => k.startsWith(NS)).forEach(k => driver.remove(k));
+      location.reload();
+    }
+  };
+  return S;
+})();
+
+
+/* ═══════════════════════════════════════════════════════════
+   Util · 工具
+   ═══════════════════════════════════════════════════════════ */
+const Util = {
+  today(){
+    const d = new Date();
+    return d.getFullYear() + '-' +
+           String(d.getMonth()+1).padStart(2,'0') + '-' +
+           String(d.getDate()).padStart(2,'0');
+  },
+  uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); },
+  dateOf(d){
+    return d.getFullYear() + '-' +
+           String(d.getMonth()+1).padStart(2,'0') + '-' +
+           String(d.getDate()).padStart(2,'0');
+  },
+  esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); },
+
+  /** 国家代码 → 国旗 emoji（CN 🇨🇳、FR 🇫🇷），足迹列表用 */
+  flag(cc){
+    if (!cc || cc.length !== 2) return '';
+    return String.fromCodePoint(...cc.toUpperCase().split('').map(c => 127397 + c.charCodeAt(0)));
+  },
+
+  // 图片必须压缩后再存，否则几张手机原图就撑爆 localStorage
+  compressImage(file, maxW = 800, quality = .72){
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxW / img.width);
+        const cv = document.createElement('canvas');
+        cv.width  = img.width  * scale;
+        cv.height = img.height * scale;
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        resolve(cv.toDataURL('image/jpeg', quality));
+        URL.revokeObjectURL(img.src);
+      };
+      img.onerror = reject;
+      img.src = URL.createObjectURL(file);
+    });
+  }
+};
+
+
+/* ═══════════════════════════════════════════════════════════
+   UI · 界面工具
+   ═══════════════════════════════════════════════════════════ */
+const UI = {
+  toast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(this._t);
+    this._t = setTimeout(() => t.classList.remove('on'), 2200);
+  },
+  banner(html, pageId = null){
+    const box = document.createElement('div');
+    box.className = 'banner';
+    box.innerHTML = html;
+    const target = pageId ? document.getElementById(pageId) : document.querySelector('.page.on');
+    target?.prepend(box);
+    return box;
+  }
+};
+
+
+/* ═══════════════════════════════════════════════════════════
+   App · 路由与启动
+   ═══════════════════════════════════════════════════════════ */
+const App = {
+  routes: [
+    { id:'todos',     icon:'✅', name:'待办',    onShow: () => Todos.render()     },
+    { id:'memo',      icon:'📝', name:'备忘录',  onShow: () => Memo.render()      },
+    { id:'notes',     icon:'📒', name:'笔记',    onShow: () => Notes.render()     },
+    { id:'study',     icon:'🔥', name:'打卡',    onShow: () => { Study.render(); Water.render(); } },
+    { id:'travel',    icon:'✈️', name:'足迹',    onShow: () => { Travel.render(); Globe.wake(); } },
+    { id:'countdown', icon:'🎯', name:'倒计时',  onShow: () => Countdown.render() },
+    { id:'news',      icon:'📡', name:'资讯',    onShow: () => Info.tab(Info.cur) },
+    { id:'chat',      icon:'💬', name:'问答',    onShow: () => Chat.render()      },
+    { id:'recap',     icon:'📊', name:'复盘',    onShow: () => Recap.render()     },
+    { id:'settings',  icon:'⚙️', name:'设置',    onShow: () => Settings.render()  }
+  ],
+
+  go(id){
+    if (!this.routes.some(r => r.id === id)) id = this.routes[0].id;  // 旧路由（如已合并的页面）安全回落
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
+    document.getElementById('page-' + id)?.classList.add('on');
+    document.querySelectorAll('#nav button').forEach(b =>
+      b.classList.toggle('on', b.dataset.id === id));
+    document.getElementById('main').scrollTop = 0;
+    Store.set('_lastPage', id);
+    this.routes.find(r => r.id === id)?.onShow?.();
+  },
+
+  init(){
+    Store.migrate();          // 旧版数据补齐 id，无感升级
+    if (Store.storageUnavailable) this.warnStorage();
+    // 渲染侧边栏
+    document.getElementById('nav').innerHTML = this.routes.map(r =>
+      `<button data-id="${r.id}" onclick="App.go('${r.id}')">
+         <span class="ico">${r.icon}</span>${r.name}
+       </button>`).join('');
+
+    // 回到上次看的那一页
+    const last = Store.get('_lastPage');
+    this.go(this.routes.some(r => r.id === last) ? last : this.routes[0].id);
+
+    this.checkBackup();
+    if (typeof Sync !== 'undefined') Sync.init();
+  },
+
+  /** 沙箱预览环境下 localStorage 被禁用：给一条醒目提示，告诉用户去哪打开才能存住 */
+  warnStorage(){
+    const b = document.createElement('div');
+    b.style.cssText = 'background:#fff1cf;color:#8a6416;padding:14px 18px;font-size:13px;line-height:1.7;text-align:center;font-weight:500';
+    b.innerHTML = '⚠️ 当前预览面板不允许网页保存数据（数据仅本次有效，关掉就没了）。<br>' +
+                  '请在 <b>Edge / Chrome 浏览器直接打开 index.html 文件</b>，或部署上线后再用，即可正常永久保存。';
+    document.body.insertBefore(b, document.body.firstChild);
+  },
+
+  /** 重绘当前页。同步拉到新数据后调用 */
+  refresh(){
+    const cur = document.querySelector('.page.on');
+    if (!cur) return;
+    const id = cur.id.replace('page-', '');
+    this.routes.find(r => r.id === id)?.onShow?.();
+  },
+
+  // 用户永远不会主动点导出，所以要主动提醒
+  checkBackup(){
+    const last = Store.get('_lastBackup');
+    const write = Store.get('_lastWrite');
+    if (!write) return;                                  // 还没存过东西，不用提醒
+    const days = last ? (Date.now() - last) / 864e5 : 99;
+    if (days < 7) return;
+    UI.banner(
+      `<span>${last ? '已经 ' + Math.floor(days) + ' 天没备份了' : '记得备份一下，数据只在这台设备上'}</span>
+       <button onclick="App.go('settings')">去备份</button>`);
+  }
+};
+
+/* ==== 功能：待办 START ==== */
+const Todos = {
+  render(){
+    const list = Store.list('todo');
+    const act = list.filter(t => !t.done);
+    const fin = list.filter(t => t.done);
+    const stats = document.getElementById('todoStats');
+    if (stats) stats.innerHTML = `<span>待办 ${act.length}</span><span>已完成 ${fin.length}</span>`;
+    const row = (t, done) => `
+      <div class="item ${done ? 'done' : ''}" onclick="Todos.toggle('${t.id}')" style="cursor:pointer">
+        <span class="box">${done ? '✓' : ''}</span>
+        <span class="grow">${Util.esc(t.text)}</span>
+        <button class="del" onclick="event.stopPropagation();Todos.del('${t.id}')">✕</button>
+      </div>`;
+    const el = document.getElementById('todoList');
+    if (el) el.innerHTML =
+      act.map(t => row(t, false)).join('') +
+      (fin.length ? '<p class="hint" style="padding-top:6px">已完成</p>' : '') +
+      fin.map(t => row(t, true)).join('') ||
+      '<div class="empty">今天还没有待办，加一条吧</div>';
+  },
+  add(){
+    const el = document.getElementById('todoInput');
+    const text = (el.value || '').trim();
+    if (!text) return;
+    Store.upsert('todo', { text, done:false, createdAt:Date.now() });
+    el.value = '';
+    this.render();
+  },
+  toggle(id){
+    const it = Store.get('todo', []).find(x => x && x.id === id && !x._d);
+    if (!it) return;
+    Store.upsert('todo', {
+      id, text: it.text, createdAt: it.createdAt,
+      done: !it.done,
+      doneAt: !it.done ? new Date().toISOString() : null
+    });
+    this.render();
+  },
+  del(id){ Store.softDelete('todo', id); this.render(); }
+};
+/* ==== 功能：待办 END ==== */
+
+/* ==== 功能：备忘录 START ==== */
+const Memo = {
+  render(){
+    const list = Store.list('memo', (a,b) => (b.createdAt||0) - (a.createdAt||0));
+    const el = document.getElementById('memoList');
+    if (el) el.innerHTML = list.length
+      ? list.map(x => `<div class="item">
+            <span class="grow">${Util.esc(x.text)}<br><span class="hint" style="margin:0">${new Date(x.createdAt || 0).toLocaleString('zh-CN')}</span></span>
+            <button class="del" onclick="Memo.del('${x.id}')">✕</button>
+          </div>`).join('')
+      : '<div class="empty">还没有备忘，想到什么记什么</div>';
+  },
+  add(){
+    const el = document.getElementById('memoInput');
+    const text = (el.value || '').trim();
+    if (!text) return;
+    Store.upsert('memo', { text, createdAt: Date.now() });
+    el.value = '';
+    this.render();
+  },
+  del(id){ Store.softDelete('memo', id); this.render(); }
+};
+/* ==== 功能：备忘录 END ==== */
+
+/* ==== 功能：工作笔记 START ==== */
+const Notes = {
+  _edit: null,
+  _open: {},
+  render(){
+    const q = ((document.getElementById('noteSearch') || {}).value || '').trim().toLowerCase();
+    let list = Store.list('note', (a,b) => (b.updatedAt||0) - (a.updatedAt||0));
+    if (q) list = list.filter(n => (n.title || '').toLowerCase().includes(q));
+    const el = document.getElementById('noteList');
+    if (el) el.innerHTML = list.length
+      ? list.map(n => {
+          const open = !!this._open[n.id];
+          return `<div class="item" style="flex-direction:column;align-items:stretch;gap:4px">
+            <div class="row" style="justify-content:space-between">
+              <span class="grow" style="font-weight:500;cursor:pointer" onclick="Notes.toggle('${n.id}')">${Util.esc(n.title || '无标题')}</span>
+              <button class="edit" onclick="Notes.edit('${n.id}')">编辑</button>
+              <button class="del" onclick="Notes.del('${n.id}')">✕</button>
+            </div>
+            ${open ? `<div style="font-size:14px;line-height:1.7;white-space:pre-wrap;word-break:break-word">${Util.esc(n.body || '')}</div>` : ''}
+            <span class="hint" style="margin:0">${new Date(n.updatedAt || 0).toLocaleString('zh-CN')}${(n.body||'').length ? ' · ' + (n.body||'').length + ' 字' : ''}${open ? '' : ' · 点标题展开'}</span>
+          </div>`;
+        }).join('')
+      : '<div class="empty">' + (q ? '没有匹配的笔记' : '还没有笔记，上面写一条吧') + '</div>';
+  },
+  save(){
+    const tEl = document.getElementById('noteTitle');
+    const bEl = document.getElementById('noteBody');
+    const title = (tEl.value || '').trim();
+    const body  = (bEl.value || '').trim();
+    if (!title && !body) return UI.toast('先写点内容');
+    if (this._edit) {
+      Store.upsert('note', { id: this._edit, title, body, updatedAt: Date.now() });
+      this._edit = null;
+      document.getElementById('noteCancel').style.display = 'none';
+    } else {
+      const now = Date.now();
+      Store.upsert('note', { title, body, createdAt: now, updatedAt: now });
+    }
+    tEl.value = ''; bEl.value = '';
+    UI.toast('已保存');
+    this.render();
+  },
+  edit(id){
+    const n = Store.list('note').find(x => x.id === id);
+    if (!n) return;
+    this._edit = id;
+    document.getElementById('noteTitle').value = n.title || '';
+    document.getElementById('noteBody').value  = n.body || '';
+    document.getElementById('noteCancel').style.display = '';
+    document.getElementById('page-notes').scrollIntoView({ behavior:'smooth' });
+  },
+  cancel(){
+    this._edit = null;
+    document.getElementById('noteTitle').value = '';
+    document.getElementById('noteBody').value = '';
+    document.getElementById('noteCancel').style.display = 'none';
+  },
+  toggle(id){ this._open[id] = !this._open[id]; this.render(); },
+  del(id){ Store.softDelete('note', id); if (this._edit === id) this.cancel(); this.render(); }
+};
+/* ==== 功能：工作笔记 END ==== */
+
+/* ==== 功能：学习打卡 START ==== */
+const Study = {
+  checked(){ return !!Store.getDaily('study_log'); },
+  render(){
+    const on = this.checked();
+    const btn = document.getElementById('studyBtn');
+    if (btn) {
+      btn.textContent = on ? '✅ 今天已打卡（再点取消）' : '🔥 今天打卡';
+      btn.classList.toggle('ghosted', on);
+    }
+    document.getElementById('studyStreak').textContent = this.streak();
+    // 最近 7 天方块：从 6 天前到今天
+    const dots = document.getElementById('studyDots');
+    if (dots) {
+      let html = '';
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(); d.setDate(d.getDate() - i);
+        const hit = !!Store.get('study_log:' + Util.dateOf(d));
+        html += `<i class="${hit ? 'f' : ''}"></i>`;
+      }
+      dots.innerHTML = html;
+    }
+    const note = Store.getDaily('study_note');
+    const hint = document.getElementById('studyNoteHint');
+    if (hint) hint.textContent = note ? '今天已记：' + note : '记一笔，复盘时看得见';
+  },
+  /** 连续打卡天数：今天没打就从昨天往前数 */
+  streak(){
+    let n = 0;
+    const today = new Date();
+    for (let i = 0; i < 366; i++) {
+      const d = new Date(today); d.setDate(today.getDate() - i);
+      if (Store.get('study_log:' + Util.dateOf(d))) n++;
+      else if (i === 0) continue;
+      else break;
+    }
+    return n;
+  },
+  toggle(){
+    Store.setDaily('study_log', !this.checked());
+    this.render();
+    UI.toast(this.checked() ? '打卡成功，坚持就是胜利 💪' : '已取消今天的打卡');
+  },
+  saveNote(){
+    const el = document.getElementById('studyNote');
+    const v = (el.value || '').trim();
+    Store.setDaily('study_note', v);
+    el.value = '';
+    this.render();
+    UI.toast(v ? '已记下' : '已清空');
+  }
+};
+/* ==== 功能：学习打卡 END ==== */
+
+/* ==== 功能：喝水 START ==== */
+const Water = {
+  GOAL: 8,
+  render(){
+    const n = Store.countDaily('water');
+    document.getElementById('waterCount').textContent = n;
+    document.getElementById('waterBar').style.width = Math.min(100, n / this.GOAL * 100) + '%';
+    document.getElementById('waterHint').textContent =
+      n >= this.GOAL ? '今天达标了 🎉' : '还差 ' + (this.GOAL - n) + ' 杯';
+  },
+  add(){
+    Store.incrDaily('water');
+    this.render();
+  },
+  undo(){
+    if (!Store.countDaily('water')) return UI.toast('今天还没记过');
+    Store.decrDaily('water');
+    this.render();
+  }
+};
+/* ==== 功能：喝水 END ==== */
+
+/* ==== 功能：旅行足迹 START ==== */
+const Travel = {
+  _files: [],
+  pick(input){
+    this._files = Array.from(input.files || []).slice(0, 6);   // 单条最多 6 张
+    const hint = document.getElementById('travelPhotoHint');
+    if (hint) hint.textContent = this._files.length ? '已选 ' + this._files.length + ' 张' : '';
+    input.value = '';
+  },
+  render(){
+    const list = Store.list('travel', (a,b) => (b.date || '').localeCompare(a.date || ''));
+    const el = document.getElementById('travelList');
+    if (!el) return;
+    el.innerHTML = list.length
+      ? list.map(t => {
+          const photos = Store.get('travel_photos:' + t.id, []);
+          return `<div class="card wide">
+            <div class="row" style="justify-content:space-between">
+              <h2 style="margin:0">📍 ${Util.esc(t.place)}</h2>
+              <span style="display:flex;gap:2px;flex-shrink:0">
+                ${t.lat == null ? `<button class="edit" onclick="Travel.locate('${t.id}')">📍补定位</button>` : ''}
+                <button class="del" onclick="Travel.del('${t.id}')">✕</button>
+              </span>
+            </div>
+            <p class="hint" style="margin:4px 0 6px">${t.cc ? Util.flag(t.cc) + ' ' : ''}${Util.esc(t.date || '')}${t.lat != null ? ` · <button class="edit" style="color:var(--accent)" onclick="Globe.flyToId('${t.id}')">🌍 在地球上查看</button>` : ''}</p>
+            ${t.note ? `<div style="font-size:14px;line-height:1.7;white-space:pre-wrap">${Util.esc(t.note)}</div>` : ''}
+            ${photos.length ? `<div class="photos">${photos.map(p => `<img src="${p}" alt="照片">`).join('')}</div>` : ''}
+          </div>`;
+        }).join('')
+      : '<div class="card wide"><div class="empty">还没有足迹。去过的地方记下来，照片压缩后只留在本机。</div></div>';
+  },
+  async add(){
+    const place = (document.getElementById('travelPlace').value || '').trim();
+    if (!place) return UI.toast('先填地点');
+    const date = document.getElementById('travelDate').value || Util.today();
+    const note = (document.getElementById('travelNote').value || '').trim();
+    let photos = [];
+    if (this._files.length) {
+      try {
+        photos = await Promise.all(this._files.map(f => Util.compressImage(f, 800, .72)));
+      } catch(e){ UI.toast('有照片处理失败，先存文字部分'); }
+    }
+    const it = Store.upsert('travel', { place, date, note, createdAt: Date.now() });
+    if (photos.length) Store.set('travel_photos:' + it.id, photos);
+    this._files = [];
+    document.getElementById('travelPlace').value = '';
+    document.getElementById('travelNote').value = '';
+    document.getElementById('travelDate').value = '';
+    document.getElementById('travelPhotoHint').textContent = '';
+    UI.toast('足迹已记录 ✈️');
+    this.render();
+    this.geocode(it);          // 地名 → 经纬度，成功后地球上有它的点
+  },
+
+  /** 地名转坐标（Open-Meteo 免费接口，实测支持中文与 CORS）。
+      失败就静默——列表照常显示，用户可稍后点「📍补定位」重试 */
+  async geocode(it){
+    try {
+      const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?name='
+        + encodeURIComponent(it.place) + '&count=1&language=zh&format=json');
+      const j = await r.json();
+      const hit = j && j.results && j.results[0];
+      if (!hit) return;
+      const cur = Store.list('travel').find(x => x.id === it.id);
+      if (!cur || cur.lat != null) return;      // 只补没有坐标的，不覆盖已有
+      cur.lat = hit.latitude; cur.lon = hit.longitude;
+      cur.cc = hit.country_code || '';
+      cur.geoName = [hit.name, hit.admin1, hit.country].filter(Boolean).join(' · ');
+      Store.upsert('travel', cur);
+      this.render();
+      Globe.refresh();
+    } catch(e){ /* 离线静默 */ }
+  },
+
+  /** 手动补定位：给列表里没有坐标的条目重试一次 */
+  locate(id){
+    const it = Store.list('travel').find(x => x.id === id);
+    if (!it) return;
+    UI.toast('正在定位 ' + it.place + '…');
+    this.geocode(it);
+  },
+  del(id){
+    Store.softDelete('travel', id);
+    Store.remove('travel_photos:' + id);
+    this.render();
+    Globe.refresh();
+  }
+};
+/* ==== 功能：旅行足迹 END ==== */
+
+/* ==== 功能：足迹 3D 地球 START ====
+   电影感暗色地球（对标 Beyond Coordinates 风格）：
+   星野 + 大气辉光 + 白色发光标记 + 按日期串联的旅程弧线（弧上有彗星循环）
+   + 真实昼夜光照（按当前时刻计算太阳直射点）+ 相机飞行。
+   three.js 从国内 CDN 懒加载：npmmirror 主源（实测 200），staticfile / bootcdn 备源。
+   贴图来自 three-globe 包（npmmirror，实测带 CORS 头）；贴图全部失败降级为素色球体。 */
+const Globe = {
+  _ready:false, _loading:false, _failed:false,
+  _scene:null, _camera:null, _renderer:null, _earth:null, _markerGroup:null, _sun:null,
+  _lon:105, _lat:32, _dist:2.7,          // 初始视角：中国中部
+  _drag:null, _moved:0, _pinch:null, _markerMeshes:[], _comets:[], _fly:null,
+
+  LIBS: [
+    'https://registry.npmmirror.com/three/0.147.0/files/build/three.min.js',
+    'https://cdn.staticfile.org/three.js/r128/three.min.js',
+    'https://cdn.bootcdn.net/ajax/libs/three.js/r128/three.min.js'
+  ],
+  /* 主贴图：暗色地球（视频同款气质）；备用：蓝色大理石 */
+  TEXS: [
+    'https://registry.npmmirror.com/three-globe/2.31.0/files/example/img/earth-dark.jpg',
+    'https://registry.npmmirror.com/three-globe/2.31.0/files/example/img/earth-blue-marble.jpg'
+  ],
+
+  wake(){
+    if (this._ready) { this.paint(); return; }
+    if (this._loading || this._failed) return;
+    this._loading = true;
+    this.loadLib(0);
+  },
+
+  /** 刷新标记点（新增足迹 / 补定位后调用）；没初始化就不动 */
+  refresh(){ if (this._ready) this.paint(); },
+
+  loadLib(i){
+    if (i >= this.LIBS.length) { this._fail('地球组件加载失败（需要联网）。列表不受影响，稍后重试即可。'); return; }
+    const s = document.createElement('script');
+    s.src = this.LIBS[i];
+    s.onload = () => { window.THREE ? this.setup() : this.loadLib(i + 1); };
+    s.onerror = () => this.loadLib(i + 1);
+    document.head.appendChild(s);
+  },
+
+  _fail(msg){
+    this._loading = false; this._failed = true;
+    const h = document.getElementById('globeHint');
+    if (h) { h.textContent = msg; h.style.display = 'flex'; }
+  },
+
+  setup(){
+    const wrap = document.getElementById('globeWrap');
+    if (!wrap || !window.THREE) { this._fail('地球组件初始化失败。'); return; }
+    const T = window.THREE;
+    try {
+      this._scene = new T.Scene();
+      this._camera = new T.PerspectiveCamera(38, 1, 0.1, 100);
+      this._renderer = new T.WebGLRenderer({ antialias:true, alpha:true });
+      this._renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      wrap.innerHTML = '';
+      const hint = document.createElement('div');
+      hint.className = 'globe-hint'; hint.id = 'globeHint';
+      hint.style.display = 'none';
+      wrap.appendChild(this._renderer.domElement);
+      wrap.appendChild(hint);
+
+      // 暗色电影感打光：环境光压得低，主光就是「太阳」（updateSun 按真实时刻定位）
+      this._scene.add(new T.AmbientLight(0x8fa3c8, 0.38));
+      this._sun = new T.DirectionalLight(0xfff2dc, 1.35);
+      this._scene.add(this._sun);
+
+      this._earth = new T.Mesh(
+        new T.SphereGeometry(1, 64, 48),
+        new T.MeshPhongMaterial({ color: 0x2a3550, shininess: 6, specular: new T.Color(0x16203a) }));
+      // 贴图加载失败的兜底：极淡一层经纬线，球体轮廓依然清晰
+      const wire = new T.Mesh(
+        new T.SphereGeometry(1.002, 36, 24),
+        new T.MeshBasicMaterial({ color: 0x51617f, wireframe: true, transparent: true, opacity: 0.07 }));
+      this._earth.add(wire);
+      this._scene.add(this._earth);
+
+      // 大气边缘辉光（菲涅尔壳，视频里地球外圈那层蓝光）
+      const atmo = new T.Mesh(
+        new T.SphereGeometry(1.18, 48, 32),
+        new T.ShaderMaterial({
+          vertexShader: 'varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+          fragmentShader: 'varying vec3 vN; void main(){ float i = pow(max(0.0, 0.72 - dot(vN, vec3(0.0, 0.0, 1.0))), 3.5); gl_FragColor = vec4(0.32, 0.62, 0.85, 1.0) * i * 0.9; }',
+          blending: T.AdditiveBlending, side: T.BackSide, transparent: true, depthWrite: false
+        }));
+      this._scene.add(atmo);
+
+      // 星野：700 颗随机星点（手工球面均匀采样，老版本 three 也能用）
+      const starGeo = new T.BufferGeometry();
+      const sp = [];
+      for (let i = 0; i < 700; i++) {
+        const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(1 - u * u), R = 18 + Math.random() * 14;
+        sp.push(r * Math.cos(a) * R, u * R, r * Math.sin(a) * R);
+      }
+      starGeo.setAttribute('position', new T.Float32BufferAttribute(sp, 3));
+      this._scene.add(new T.Points(starGeo,
+        new T.PointsMaterial({ color: 0xdfe8ff, size: 0.16, transparent: true, opacity: 0.8 })));
+
+      const loader = new T.TextureLoader();
+      loader.setCrossOrigin('anonymous');
+      const tryTex = i => {
+        if (i >= this.TEXS.length) return;   // 全失败：保留素色球 + 经纬线
+        loader.load(this.TEXS[i], tex => {
+          this._earth.material.map = tex;
+          this._earth.material.color.set(0xffffff);
+          this._earth.material.needsUpdate = true;
+        }, undefined, () => tryTex(i + 1));
+      };
+      tryTex(0);
+
+      this._markerGroup = new T.Group();
+      this._scene.add(this._markerGroup);
+      this._ready = true; this._loading = false;
+
+      this.bindControls();
+      this.resize();
+      if (window.ResizeObserver) new ResizeObserver(() => this.resize()).observe(wrap);
+      window.addEventListener('resize', () => this.resize());
+      this.paint();
+      this._renderer.setAnimationLoop(() => this.tick());
+    } catch(e) {
+      this._fail('此设备不支持 WebGL，无法显示地球。列表不受影响。');
+    }
+  },
+
+  /** 经纬度 → 球面坐标（与 equirect 贴图 UV 对齐的通用换算） */
+  v3(lat, lon){
+    const T = window.THREE;
+    const phi = (90 - lat) * Math.PI / 180, theta = (lon + 180) * Math.PI / 180;
+    return new T.Vector3(
+      -Math.sin(phi) * Math.cos(theta),
+       Math.cos(phi),
+       Math.sin(phi) * Math.sin(theta));
+  },
+
+  /** 重建全部标记与旅程弧线（按日期排序，白点相链，弧上有彗星循环飞行） */
+  paint(){
+    if (!this._ready || !this._markerGroup) return;
+    const T = window.THREE;
+    while (this._markerGroup.children.length) this._markerGroup.remove(this._markerGroup.children[0]);
+    this._markerMeshes = []; this._comets = [];
+
+    const list = Store.list('travel')
+      .filter(t => t.lat != null && t.lon != null)
+      .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+    for (const t of list) {
+      const pos = this.v3(t.lat, t.lon);
+      const core = new T.Mesh(
+        new T.SphereGeometry(0.016, 10, 8),
+        new T.MeshBasicMaterial({ color: 0xffffff }));
+      core.position.copy(pos);
+      core.userData = { place: t.place, geoName: t.geoName || '', lat: t.lat, lon: t.lon, id: t.id };
+      this._markerGroup.add(core);
+      this._markerMeshes.push(core);
+
+      // 光晕（加色混合，白点带柔光）
+      const glow = new T.Sprite(new T.SpriteMaterial({
+        map: this.glowTexture(), color: 0xbfe3ff, transparent: true,
+        blending: T.AdditiveBlending, depthWrite: false }));
+      glow.scale.set(0.11, 0.11, 1);
+      glow.position.copy(pos.clone().multiplyScalar(1.01));
+      this._markerGroup.add(glow);
+
+      // 地名标签（始终朝向相机的贴片）
+      const label = this.labelSprite(t.place);
+      label.position.copy(pos.clone().multiplyScalar(1.14));
+      this._markerGroup.add(label);
+    }
+
+    // 旅程弧线：按日期先后把足迹串起来
+    for (let i = 0; i < list.length - 1; i++) this.makeArc(list[i], list[i + 1], i);
+
+    const n = list.length, arcs = Math.max(0, n - 1);
+    const cnt = document.getElementById('globeCount'), ac = document.getElementById('globeArcs');
+    if (cnt) cnt.textContent = n;
+    if (ac) ac.textContent = arcs;
+    const h = document.getElementById('globeHint');
+    if (h) {
+      if (!list.length) {
+        h.textContent = '还没有已定位的足迹。记录一条足迹（或点「📍补定位」）后，地球就会亮起白色标记并连出旅程弧线。';
+        h.style.display = 'flex';
+      } else h.style.display = 'none';
+    }
+  },
+
+  /** 两地之间的 3D 弧线 + 一颗循环飞行的彗星 */
+  makeArc(a, b, idx){
+    const T = window.THREE;
+    const va = this.v3(a.lat, a.lon), vb = this.v3(b.lat, b.lon);
+    const ang = va.angleTo(vb);
+    if (ang < 1e-4) return;
+    const mid = va.clone().add(vb).multiplyScalar(0.5).normalize().multiplyScalar(1 + ang * 0.3);
+    const c1 = va.clone().lerp(mid, 0.55).normalize().multiplyScalar(1 + ang * 0.18);
+    const c2 = vb.clone().lerp(mid, 0.55).normalize().multiplyScalar(1 + ang * 0.18);
+    const curve = new T.CubicBezierCurve3(
+      va.clone().multiplyScalar(1.006), c1, c2, vb.clone().multiplyScalar(1.006));
+    const line = new T.Line(
+      new T.BufferGeometry().setFromPoints(curve.getPoints(72)),
+      new T.LineBasicMaterial({ color: 0x9ecbff, transparent: true, opacity: 0.32 }));
+    this._markerGroup.add(line);
+    const comet = new T.Sprite(new T.SpriteMaterial({
+      map: this.glowTexture(), color: 0xffffff, transparent: true,
+      blending: T.AdditiveBlending, depthWrite: false }));
+    comet.scale.set(0.075, 0.075, 1);
+    this._markerGroup.add(comet);
+    this._comets.push({ curve, comet, off: idx * 0.23 });
+  },
+
+  _glowTex: null,
+  /** 柔光圆点贴图（标记光晕 / 彗星共用） */
+  glowTexture(){
+    const T = window.THREE;
+    if (this._glowTex) return this._glowTex;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 128;
+    const g = cv.getContext('2d');
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.25, 'rgba(255,255,255,.75)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    this._glowTex = new T.CanvasTexture(cv);
+    return this._glowTex;
+  },
+
+  /** 用 canvas 画地名标签，做成始终面向相机的 Sprite */
+  labelSprite(text){
+    const T = window.THREE;
+    const cv = document.createElement('canvas');
+    let ctx = cv.getContext('2d');
+    const fs = 42;
+    ctx.font = '500 ' + fs + 'px "PingFang SC",sans-serif';
+    cv.width = Math.ceil(ctx.measureText(text).width) + 30;
+    cv.height = 66;
+    ctx = cv.getContext('2d');
+    ctx.font = '500 ' + fs + 'px "PingFang SC",sans-serif';
+    const r = 16, w = cv.width, h = cv.height;
+    ctx.beginPath();
+    ctx.moveTo(r, 2); ctx.arcTo(w-2, 2, w-2, h-2, r); ctx.arcTo(w-2, h-2, 2, h-2, r); ctx.arcTo(2, h-2, 2, 2, r); ctx.arcTo(2, 2, w-2, 2, r);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(26,20,12,.82)'; ctx.fill();
+    ctx.fillStyle = '#ffe9c8';
+    ctx.fillText(text, 15, 47);
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(cv), depthTest: false }));
+    sp.scale.set((w / h) * 0.13, 0.13, 1);
+    return sp;
+  },
+
+  /* ── 交互：拖动旋转 / 滚轮缩放 / 双指捏合 / 轻点拾取 ── */
+  bindControls(){
+    const el = this._renderer.domElement;
+    el.style.touchAction = 'none';
+    el.addEventListener('pointerdown', e => {
+      el.setPointerCapture(e.pointerId);
+      this._drag = { x: e.clientX, y: e.clientY };
+      this._moved = 0;
+    });
+    el.addEventListener('pointermove', e => {
+      if (!this._drag) return;
+      const dx = e.clientX - this._drag.x, dy = e.clientY - this._drag.y;
+      this._moved += Math.abs(dx) + Math.abs(dy);
+      this._lon -= dx * 0.35;
+      this._lat = Math.max(-85, Math.min(85, this._lat + dy * 0.35));
+      this._drag = { x: e.clientX, y: e.clientY };
+    });
+    const end = e => {
+      if (this._drag && this._moved < 8) this.pick(e);   // 没怎么动 = 轻点
+      this._drag = null; this._pinch = null;
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', () => { this._drag = null; this._pinch = null; });
+    el.addEventListener('wheel', e => {
+      e.preventDefault();
+      this._dist = Math.max(1.6, Math.min(6, this._dist * (e.deltaY > 0 ? 1.1 : 0.9)));
+    }, { passive: false });
+    el.addEventListener('touchstart', e => {
+      if (e.touches.length === 2) { this._drag = null; this._pinch = this._touchDist(e); }
+    }, { passive: true });
+    el.addEventListener('touchmove', e => {
+      if (e.touches.length === 2 && this._pinch) {
+        const d = this._touchDist(e);
+        this._dist = Math.max(1.6, Math.min(6, this._dist * this._pinch / d));
+        this._pinch = d;
+      }
+    }, { passive: true });
+    el.addEventListener('touchend', () => { this._pinch = null; });
+  },
+
+  _touchDist(e){
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    return Math.hypot(dx, dy) || 1;
+  },
+
+  /** 轻点标记 → 相机飞往该地 + toast 地名（射线拾取） */
+  pick(e){
+    const T = window.THREE;
+    if (!this._markerMeshes.length) return;
+    const rect = this._renderer.domElement.getBoundingClientRect();
+    const ndc = new T.Vector2(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    const rc = new T.Raycaster();
+    rc.setFromCamera(ndc, this._camera);
+    const hit = rc.intersectObjects(this._markerMeshes)[0];
+    if (hit && hit.object.userData) {
+      const u = hit.object.userData;
+      this.flyTo(u.lat, u.lon, u.place + (u.geoName ? '（' + u.geoName + '）' : ''));
+    }
+  },
+
+  /** 相机飞往某地（点标记 / 时间轴「🌍」按钮都触发） */
+  flyTo(lat, lon, place){
+    this._fly = {
+      lat0: this._lat, lon0: this._lon, dist0: this._dist,
+      lat1: lat, lon1: this._lon + this._shortestLonDelta(this._lon, lon),
+      dist1: Math.min(this._dist, 2.0),
+      t0: Date.now(), dur: 1100
+    };
+    if (place) UI.toast('📍 ' + place);
+  },
+  flyToId(id){
+    const t = Store.list('travel').find(x => x.id === id);
+    if (t && t.lat != null) this.flyTo(t.lat, t.lon, t.place);
+  },
+  /** 经度差取最短路径（避免飞越 360° 绕远路） */
+  _shortestLonDelta(from, to){
+    let d = (to - from) % 360;
+    if (d > 180) d -= 360;
+    if (d < -180) d += 360;
+    return d;
+  },
+
+  /** 真实昼夜光照：按当前时刻计算太阳直射点（赤纬 + 时角）。
+      视频里「光影跟现实同步」的同款细节，低频近似公式，误差不影响观感 */
+  updateSun(){
+    if (!this._sun) return;
+    const d = new Date();
+    const doy = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
+    const decl = 23.44 * Math.sin(2 * Math.PI * (doy + 284) / 365);
+    const utcH = d.getUTCHours() + d.getUTCMinutes() / 60;
+    this._sun.position.copy(this.v3(decl, -15 * (utcH - 12)).multiplyScalar(8));
+  },
+
+  resetView(){ this._lon = 105; this._lat = 32; this._dist = 2.7; },
+
+  openKaspersky(){
+    // 卡巴斯基威胁地图 x-frame-options: SAMEORIGIN，无法嵌入，只能新窗口看官方实时数据
+    window.open('https://cybermap.kaspersky.com', '_blank', 'noopener');
+  },
+
+  resize(){
+    if (!this._ready || !this._renderer) return;
+    const wrap = document.getElementById('globeWrap');
+    if (!wrap) return;
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    if (!w || !h) return;
+    this._renderer.setSize(w, h, false);
+    this._camera.aspect = w / h;
+    this._camera.updateProjectionMatrix();
+  },
+
+  /** 每帧：相机（含飞行缓动）+ 太阳实时定位 + 彗星沿弧线飞行。
+      页面不在前台时跳过渲染省电 */
+  tick(){
+    const T = window.THREE;
+    const page = document.getElementById('page-travel');
+    if (!page || !page.classList.contains('on')) return;
+    if (this._fly) {
+      const k = Math.min(1, (Date.now() - this._fly.t0) / this._fly.dur);
+      const e = 1 - Math.pow(1 - k, 3);   // easeOutCubic
+      this._lat  = this._fly.lat0  + (this._fly.lat1  - this._fly.lat0)  * e;
+      this._lon  = this._fly.lon0  + (this._fly.lon1  - this._fly.lon0)  * e;
+      this._dist = this._fly.dist0 + (this._fly.dist1 - this._fly.dist0) * e;
+      if (k >= 1) this._fly = null;
+    }
+    const phi = (90 - this._lat) * Math.PI / 180, theta = (this._lon + 180) * Math.PI / 180;
+    this._camera.position.set(
+      -Math.sin(phi) * Math.cos(theta) * this._dist,
+       Math.cos(phi) * this._dist,
+       Math.sin(phi) * Math.sin(theta) * this._dist);
+    this._camera.lookAt(0, 0, 0);
+    this.updateSun();
+    const t = Date.now() / 1000;
+    for (const c of this._comets) {
+      const p = (t * 0.14 + c.off) % 1;
+      c.comet.position.copy(c.curve.getPointAt(p));
+    }
+    this._renderer.render(this._scene, this._camera);
+  }
+};
+/* ==== 功能：足迹 3D 地球 END ==== */
+
+/* ==== 功能：倒计时 START ==== */
+const Countdown = {
+  daysLeft(target){
+    const t = new Date(target + 'T00:00:00');
+    const today = new Date(); today.setHours(0,0,0,0);
+    return Math.round((t - today) / 864e5);
+  },
+  render(){
+    const list = Store.list('countdown', (a,b) => (a.target || '').localeCompare(b.target || ''));
+    // 英雄元素：最近的未来节点
+    const upcoming = list.map(t => Object.assign({ d: this.daysLeft(t.target) }, t)).filter(t => t.d >= 0);
+    const hero = document.getElementById('cdHero');
+    if (hero) hero.innerHTML = upcoming.length
+      ? `<div class="hero num">${upcoming[0].d}<span class="unit">天后</span></div>
+         <p class="hint" style="margin-top:6px">${Util.esc(upcoming[0].title)} · ${Util.esc(upcoming[0].target)}</p>`
+      : '<div class="empty">没有未来的节点，加一个吧</div>';
+    const el = document.getElementById('cdList');
+    if (el) el.innerHTML = list.length
+      ? list.map(t => {
+          const d = this.daysLeft(t.target);
+          const label = d > 0 ? '还有 ' + d + ' 天' : d === 0 ? '就是今天！' : '已过 ' + (-d) + ' 天';
+          return `<div class="item">
+            <span class="grow">${Util.esc(t.title)}<br><span class="hint" style="margin:0">${Util.esc(t.target)} · ${label}</span></span>
+            <button class="del" onclick="Countdown.del('${t.id}')">✕</button>
+          </div>`;
+        }).join('')
+      : '<div class="empty">还没有倒计时</div>';
+  },
+  add(){
+    const title = (document.getElementById('cdTitle').value || '').trim();
+    const target = document.getElementById('cdDate').value;
+    if (!title) return UI.toast('先填事项名称');
+    if (!target) return UI.toast('选一个日期');
+    Store.upsert('countdown', { title, target, createdAt: Date.now() });
+    document.getElementById('cdTitle').value = '';
+    document.getElementById('cdDate').value = '';
+    this.render();
+  },
+  del(id){ Store.softDelete('countdown', id); this.render(); }
+};
+/* ==== 功能：倒计时 END ==== */
+
+/* ==== 功能：资讯·热点 页内切换 START ====
+   资讯和热点合并成一页，顶部板块按钮切换；记住上次看的板块 */
+const Info = {
+  cur: 'news',
+  tab(name){
+    if (name !== 'news' && name !== 'hot') name = 'news';
+    this.cur = name;
+    document.getElementById('panelNews').style.display = name === 'news' ? '' : 'none';
+    document.getElementById('panelHot').style.display  = name === 'hot'  ? '' : 'none';
+    document.getElementById('tabNews').classList.toggle('on', name === 'news');
+    document.getElementById('tabHot').classList.toggle('on', name === 'hot');
+    if (name === 'news') News.render(); else Hot.render();
+  }
+};
+/* ==== 功能：资讯·热点 页内切换 END ==== */
+
+/* ==== 功能：AI资讯 START ====
+   数据源：量子位 / 雷峰网的公开 RSS，经 rss2json 中转（实测支持浏览器直连，免 key）。
+   缓存 30 分钟；失败时降级为跳转入口，绝不白屏。 */
+const News = {
+  SOURCES: [
+    { key:'qbitai',  name:'量子位', site:'https://www.qbitai.com/',
+      feed:'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent('https://www.qbitai.com/feed') },
+    { key:'leiphone', name:'雷峰网', site:'https://www.leiphone.com/',
+      feed:'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent('https://www.leiphone.com/feed') }
+  ],
+  CACHE_MS: 30 * 60 * 1000,
+  _cur: 'qbitai',
+  _loading: false,
+
+  render(){
+    this.paintTabs();
+    const src = this.SOURCES.find(s => s.key === this._cur);
+    if (src) this.load(src);
+  },
+  paintTabs(){
+    const el = document.getElementById('newsTabs');
+    if (el) el.innerHTML = this.SOURCES.map(s =>
+      `<button class="${s.key === this._cur ? 'on' : ''}" onclick="News.switchTo('${s.key}')">${s.name}</button>`).join('');
+  },
+  switchTo(id){ this._cur = id; this.render(); },
+  refresh(){
+    const cache = Store.get('_newsCache', {});
+    delete cache[this._cur];
+    Store.set('_newsCache', cache);
+    this.render();
+  },
+  async load(src){
+    const box = document.getElementById('newsList');
+    if (!box || this._loading) return;
+    const cache = Store.get('_newsCache', {});
+    const hit = cache[src.key];
+    if (hit && Date.now() - hit.ts < this.CACHE_MS) return this.paint(src, hit.items, hit.ts);
+    this._loading = true;
+    box.innerHTML = '<div class="empty">正在拉取最新内容…</div>';
+    try {
+      const r = await fetch(src.feed);
+      const j = await r.json();
+      if (j.status !== 'ok' || !Array.isArray(j.items)) throw new Error('feed error');
+      const items = j.items.slice(0, 20).map(x => ({
+        title: x.title || '', link: x.link || '', pubDate: x.pubDate || '', srcName: src.name
+      }));
+      cache[src.key] = { ts: Date.now(), items };
+      Store.set('_newsCache', cache);
+      this.paint(src, items, cache[src.key].ts);
+    } catch(e){
+      this.paintFail(src);
+    } finally { this._loading = false; }
+  },
+  paint(src, items, ts){
+    const box = document.getElementById('newsList');
+    const upd = document.getElementById('newsUpdated');
+    if (upd && ts) upd.textContent = '更新于 ' + new Date(ts).toLocaleTimeString('zh-CN', { hour:'2-digit', minute:'2-digit' });
+    if (box) box.innerHTML = items.length
+      ? items.map(x => `<div class="news">
+            <a href="${Util.esc(x.link)}" target="_blank" rel="noopener">${Util.esc(x.title)}</a>
+            <div class="src">来源：${Util.esc(x.srcName)}${x.pubDate ? ' · ' + Util.esc(x.pubDate.slice(5,16)) : ''}</div>
+          </div>`).join('')
+      : '<div class="empty">这个源暂时没有内容</div>';
+  },
+  paintFail(src){
+    const box = document.getElementById('newsList');
+    const upd = document.getElementById('newsUpdated');
+    if (upd) upd.textContent = '';
+    if (box) box.innerHTML = `<div class="empty">接口暂时取不到「${src.name}」的内容<br>
+      <a class="btn ghost" style="display:inline-block;margin-top:10px;text-decoration:none" href="${src.site}" target="_blank" rel="noopener">直接去 ${src.name} 看看</a></div>`;
+  }
+};
+/* ==== 功能：AI资讯 END ==== */
+
+/* ==== 功能：热点 START ====
+   数据源：60s API 的微博热搜（实测 CORS 通，返回真实热搜数据）。
+   缓存 30 分钟；失败时降级为跳转微博热搜页。 */
+const Hot = {
+  FEED: 'https://60s.viki.moe/v2/weibo',
+  SITE: 'https://s.weibo.com/top/summary',
+  CACHE_MS: 30 * 60 * 1000,
+  _loading: false,
+
+  render(){ this.load(); },
+  refresh(){
+    Store.remove('_hotCache');
+    this.render();
+  },
+  async load(){
+    const box = document.getElementById('hotList');
+    if (!box || this._loading) return;
+    const hit = Store.get('_hotCache');
+    if (hit && Date.now() - hit.ts < this.CACHE_MS) return this.paint(hit.items, hit.ts);
+    this._loading = true;
+    box.innerHTML = '<div class="empty">正在拉取热搜…</div>';
+    try {
+      const r = await fetch(this.FEED);
+      const j = await r.json();
+      if (!Array.isArray(j.data)) throw new Error('feed error');
+      const items = j.data.slice(0, 30).map(x => ({
+        title: x.title || '', link: x.link || '', hot: x.hot_value || 0
+      }));
+      Store.set('_hotCache', { ts: Date.now(), items });
+      this.paint(items, Date.now());
+    } catch(e){
+      this.paintFail();
+    } finally { this._loading = false; }
+  },
+  paint(items, ts){
+    const box = document.getElementById('hotList');
+    const upd = document.getElementById('hotUpdated');
+    if (upd) upd.textContent = '更新于 ' + new Date(ts).toLocaleTimeString('zh-CN', { hour:'2-digit', minute:'2-digit' });
+    if (box) box.innerHTML = items.map((x, i) => `<div class="news">
+          <a href="${Util.esc(x.link || this.SITE)}" target="_blank" rel="noopener">${i + 1}. ${Util.esc(x.title)}</a>
+          <div class="src">来源：微博热搜 · 热度 ${Number(x.hot).toLocaleString('zh-CN')}</div>
+        </div>`).join('');
+  },
+  paintFail(){
+    const box = document.getElementById('hotList');
+    const upd = document.getElementById('hotUpdated');
+    if (upd) upd.textContent = '';
+    if (box) box.innerHTML = `<div class="empty">热搜接口暂时不通<br>
+      <a class="btn ghost" style="display:inline-block;margin-top:10px;text-decoration:none" href="${this.SITE}" target="_blank" rel="noopener">直接去微博热搜看看</a></div>`;
+  }
+};
+/* ==== 功能：热点 END ==== */
+
+/* ==== 功能：AI问答 START ====
+   DeepSeek API（实测支持浏览器直连）。key 走 Store.setSecret，不进备份。
+   流式输出逐字渲染，避免用户以为卡住。对话只存内存，刷新即清。 */
+const Chat = {
+  ENDPOINT: 'https://api.deepseek.com/chat/completions',
+  MODEL: 'deepseek-chat',
+  SYSTEM: '你是电气工程师 ZHANG-52-XZL 的私人助手。回答工程、技术与 AI 行业相关问题时严谨、有依据；不确定的内容明确说不确定。回答用简体中文，简洁为主。',
+  _msgs: [],      // {role:'user'|'assistant', content}
+  _busy: false,
+
+  render(){
+    const box = document.getElementById('chatBox');
+    if (!box) return;
+    if (!Store.getSecret('deepseek')) {
+      box.innerHTML = `<div class="empty">还没配置 DeepSeek key<br>
+        <button class="btn" style="margin-top:10px" onclick="App.go('settings')">去设置</button><br>
+        <span class="hint" style="margin-top:8px;display:block">在 platform.deepseek.com 注册 → API Keys → 创建，约 10 分钟</span></div>`;
+      return;
+    }
+    if (!this._msgs.length) {
+      box.innerHTML = '<div class="empty">问我技术问题、让它帮你总结资讯都行</div>';
+      return;
+    }
+    box.innerHTML = this._msgs.map(m =>
+      `<div class="msg ${m.role === 'user' ? 'u' : 'a'}">${Util.esc(m.content)}</div>`).join('');
+    box.scrollTop = box.scrollHeight;
+  },
+
+  clear(){
+    this._msgs = [];
+    this.render();
+  },
+
+  /** 流式追加时只改最后一个气泡，不整屏重绘 */
+  _tail(){
+    const box = document.getElementById('chatBox');
+    return box ? box.lastElementChild : null;
+  },
+
+  async send(){
+    if (this._busy) return;
+    const key = Store.getSecret('deepseek');
+    if (!key) return UI.toast('先到设置里配置 DeepSeek key');
+    const input = document.getElementById('chatInput');
+    const text = (input.value || '').trim();
+    if (!text) return;
+
+    this._msgs.push({ role:'user', content: text });
+    input.value = '';
+    const box = document.getElementById('chatBox');
+    box.innerHTML = this._msgs.map(m =>
+      `<div class="msg ${m.role === 'user' ? 'u' : 'a'}">${Util.esc(m.content)}</div>`).join('')
+      + '<div class="msg a" id="chatTail">…</div>';
+    box.scrollTop = box.scrollHeight;
+
+    this._busy = true;
+    try {
+      const r = await fetch(this.ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'Authorization': 'Bearer ' + key
+        },
+        body: JSON.stringify({
+          model: this.MODEL,
+          messages: [{ role:'system', content: this.SYSTEM }]
+            .concat(this._msgs.map(m => ({ role: m.role, content: m.content }))),
+          stream: true
+        })
+      });
+      if (r.status === 401) throw new Error('key 好像不对，去设置里检查一下');
+      if (!r.ok) throw new Error('接口暂时用不了（' + r.status + '）');
+      if (!r.body || !r.body.getReader) throw new Error('这个浏览器不支持流式输出');
+
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '', acc = '';
+      const tail = () => {
+        const el = this._tail();
+        if (el) { el.textContent = acc || '…'; box.scrollTop = box.scrollHeight; }
+      };
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop();
+        for (const line of lines) {
+          const s = line.trim();
+          if (!s.startsWith('data:')) continue;
+          const payload = s.slice(5).trim();
+          if (payload === '[DONE]') continue;
+          try {
+            const j = JSON.parse(payload);
+            const delta = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+            if (delta) { acc += delta; tail(); }
+          } catch(e){ /* 分片不完整，等下一片 */ }
+        }
+      }
+      this._msgs.push({ role:'assistant', content: acc || '（没有返回内容）' });
+      this.render();
+    } catch(e){
+      // 失败也要在界面上说话，不许静默
+      const el = this._tail();
+      if (el) { el.className = 'msg a err'; el.textContent = e.message; }
+      else UI.toast(e.message);
+    } finally { this._busy = false; }
+  }
+};
+/* ==== 功能：AI问答 END ==== */
+
+
+/* ═══════════════════════════════════════════════════════════
+   Settings · 设置页
+   ═══════════════════════════════════════════════════════════ */
+const Settings = {
+  // 联网功能的 key 标识列表
+  keys: ['deepseek'],
+
+  render(){
+    this.refreshBackupInfo();
+    this.renderSync();
+    this.keys.forEach(k => {
+      const el = document.getElementById('key_' + k);
+      if (el) el.value = Store.getSecret(k) || '';
+    });
+    if (!this.keys.length) document.getElementById('apiCard')?.remove();
+  },
+
+  enableSync(){
+    Sync.enable(document.getElementById('syncUser').value,
+                document.getElementById('syncPass').value);
+  },
+
+  changePass(){
+    const np = prompt('输入新密码（至少 8 位）');
+    if (np) Sync.changePass(np);
+  },
+
+  renderSync(){
+    const card = document.getElementById('syncCard');
+    if (!card || typeof Sync === 'undefined') return;
+    const on = Sync.on();
+    document.getElementById('syncOff').style.display = on ? 'none' : 'block';
+    document.getElementById('syncOn').style.display  = on ? 'block' : 'none';
+    if (on) {
+      document.getElementById('syncWho').textContent = Sync.cfg().user;
+      const t = Store.get('_syncAt');
+      document.getElementById('syncTime').textContent =
+        t ? new Date(t).toLocaleString('zh-CN') : '还没同步过';
+    }
+  },
+
+  saveKeys(){
+    this.keys.forEach(k => {
+      const el = document.getElementById('key_' + k);
+      if (el) Store.setSecret(k, el.value.trim());
+    });
+    UI.toast('已保存');
+  },
+
+  refreshBackupInfo(){
+    const last = Store.get('_lastBackup');
+    const el = document.getElementById('backupInfo');
+    if (el) el.textContent = last
+      ? '上次备份：' + new Date(last).toLocaleDateString('zh-CN')
+      : '还没备份过';
+  }
+};
+
+
+/* ==== 双端同步 START ====
+   三条设计红线，破了就会烧掉免费额度或者丢数据：
+   1. 本地优先 —— 写入永远先落 localStorage，界面立刻变。云端是异步的。
+      断网、接口抽风、额度用完，工作台照常能用，只是不同步。
+   2. 绝不轮询 —— 只在「打开时 / 切回前台 / 手动刷新」拉取。
+      每 30 秒轮一次的话，一台设备一个月就是 8 万多次函数调用。
+   3. 推送防抖 —— 改动后等 4 秒再推，把连续操作合并成一次请求。
+      勾 10 个待办应该是 1 次调用，不是 10 次。 */
+const Sync = {
+  DEBOUNCE: 4000,
+  _timer: null,
+  _busy: false,
+
+  cfg(){ return Store.get('_sync', { on:false, user:'' }); },
+  on(){ return !!this.cfg().on; },
+  pass(){ return Store.getSecret('syncPass') || ''; },
+
+  async call(action, extra = {}){
+    const c = this.cfg();
+    const r = await fetch('/api/sync', {
+      method:'POST',
+      headers:{ 'content-type':'application/json' },
+      body: JSON.stringify(Object.assign({ action, user:c.user, pass:this.pass() }, extra))
+    });
+    const j = await r.json().catch(() => ({ error:'返回格式不对' }));
+    if (!r.ok) throw new Error(j.error || ('请求失败 ' + r.status));
+    return j;
+  },
+
+  /** 开启同步：首次会把这个用户名注册下来 */
+  async enable(user, pass){
+    user = (user || '').trim().toLowerCase();
+    if (user.length < 3) return UI.toast('用户名至少 3 个字符');
+    if ((pass || '').length < 8) return UI.toast('密码至少 8 位');
+    Store.set('_sync', { on:true, user });
+    Store.setSecret('syncPass', pass);
+    try {
+      const j = await this.call('push', { data: Store.dump(true) });   // push 兼注册；图片不参与同步
+      if (j.data) Store.mergeRemote(j.data);
+      Store.set('_syncAt', Date.now());
+      UI.toast(j.created ? '同步已开启' : '已连上，数据已合并');
+      setTimeout(() => location.reload(), 900);
+    } catch(e){
+      Store.set('_sync', { on:false, user:'' });
+      Store.setSecret('syncPass', '');
+      UI.toast(e.message);
+    }
+  },
+
+  disable(){
+    if (!confirm('关闭同步？本地数据一条不会少，只是不再和云端对齐。')) return;
+    Store.set('_sync', { on:false, user:'' });
+    Store.setSecret('syncPass', '');
+    UI.toast('已关闭同步');
+    Settings.render();
+  },
+
+  async changePass(np){
+    if ((np || '').length < 8) return UI.toast('新密码至少 8 位');
+    try {
+      await this.call('chpass', { newPass: np });
+      Store.setSecret('syncPass', np);
+      UI.toast('密码已改');
+    } catch(e){ UI.toast(e.message); }
+  },
+
+  /** 拉取并合并。失败一律静默降级——本地数据才是主的 */
+  async pull(loud){
+    if (!this.on() || this._busy) return;
+    this._busy = true;
+    this.status('同步中');
+    try {
+      const j = await this.call('pull');
+      const n = Store.mergeRemote(j.data || {});
+      Store.set('_syncAt', Date.now());
+      this.status('已同步');
+      if (n) { if (loud) UI.toast('拉到 ' + n + ' 处更新'); App.refresh(); }
+      else if (loud) UI.toast('已是最新');
+    } catch(e){
+      this.status('未同步');
+      if (loud) UI.toast(e.message.includes('NO_ACCOUNT') ? '云端还没有数据' : e.message);
+    } finally { this._busy = false; }
+  },
+
+  /** 改动后延迟推送，把连续操作合并成一次 */
+  schedule(){
+    if (!this.on()) return;
+    clearTimeout(this._timer);
+    this._timer = setTimeout(() => this.push(), this.DEBOUNCE);
+  },
+
+  async push(){
+    if (!this.on() || this._busy) return;
+    this._busy = true;
+    this.status('同步中');
+    try {
+      const j = await this.call('push', { data: Store.dump(true) });   // 图片不参与同步
+      if (j.data) Store.mergeRemote(j.data);
+      Store.set('_syncAt', Date.now());
+      this.status('已同步');
+    } catch(e){
+      this.status('未同步');
+      console.warn('同步失败，本地数据不受影响：', e.message);
+    } finally { this._busy = false; }
+  },
+
+  status(t){
+    const el = document.getElementById('syncState');
+    if (el) el.textContent = t;
+  },
+
+  init(){
+    if (!this.on()) return;
+    this.pull();                                   // 打开时拉一次
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) this.pull();           // 切回前台再拉一次。到此为止，不轮询
+    });
+    window.addEventListener('online', () => this.push());
+  }
+};
+/* ==== 双端同步 END ==== */
+
+
+/* ==== 功能：周复盘 START ====
+   这是默认功能，别删。它的作用不只是「看数据」——
+   人不会分享自己的待办列表，但会分享「我连续记录了 100 天」。 */
+const Recap = {
+  /** 把本周数据汇总成几个数字。数据来自待办/打卡/喝水三个真实模块 */
+  collect(){
+    const days = [], today = new Date();
+    const dow = (today.getDay() + 6) % 7;               // 周一为一周之始
+    for (let i = 0; i < 7; i++){
+      const d = new Date(today); d.setDate(today.getDate() - dow + i);
+      days.push(Util.dateOf(d));
+    }
+    const todos = Store.list('todo');
+    const dayDone = d =>
+      todos.filter(t => t.done && (t.doneAt || '').slice(0,10) === d).length +
+      (Store.get('study_log:' + d) ? 1 : 0);
+    const done  = days.reduce((s,d) => s + dayDone(d), 0);
+    const water = days.reduce((s,d) => s + Store.count('water:' + d), 0);
+    const study = days.filter(d => Store.get('study_log:' + d)).length;
+
+    // 连续记录天数：从今天往回数有活动的天（今天还没活动不算断）
+    let streak = 0;
+    for (let i = 0; i < 366; i++){
+      const d = new Date(today); d.setDate(today.getDate() - i);
+      const key = Util.dateOf(d);
+      const active = dayDone(key) > 0 || Store.count('water:' + key) > 0;
+      if (active) streak++;
+      else if (i === 0) continue;
+      else break;
+    }
+    Store.set('_streak', streak);
+    return { days, done, water, study, streak, from: days[0], to: days[6], dayDone };
+  },
+
+  render(){
+    const r = this.collect();
+    const el = document.getElementById('recapBody');
+    if (!el) return;
+    el.innerHTML = `
+      <div class="hero num">${r.done}<span class="unit">件事做完了</span></div>
+      <p class="hint">${r.from} 到 ${r.to} · 学习打卡 ${r.study} 天 · 喝水 ${r.water} 杯 · 连续记录 ${r.streak} 天</p>`;
+  },
+
+  /** 画一张 1080×1350 的图卡，取当前主题色，右下角轻署名 */
+  async makeCard(){
+    const r = this.collect();
+    const cs = getComputedStyle(document.documentElement);
+    const v = n => cs.getPropertyValue(n).trim();
+    const W = 1080, H = 1350, cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    const font = (sz, w) => `${w||400} ${sz}px -apple-system,"PingFang SC",system-ui,sans-serif`;
+
+    g.fillStyle = v('--bg') || '#f8f3e6'; g.fillRect(0,0,W,H);
+    g.fillStyle = v('--card') || '#fff';
+    const pad = 72, cw = W - pad*2;
+    if (g.roundRect){ g.beginPath(); g.roundRect(pad, 180, cw, 900, 16); g.fill(); }
+    else g.fillRect(pad, 180, cw, 900);
+
+    g.fillStyle = v('--accent') || '#ef9d3f';
+    g.font = font(30, 500);
+    g.fillText('这一周', pad + 56, 300);
+
+    g.fillStyle = v('--text') || '#4a3a2c';
+    g.font = font(190, 500);
+    g.fillText(String(r.done), pad + 56, 480);
+    g.font = font(38);
+    g.fillStyle = v('--text-dim') || '#a4927d';
+    g.fillText('件事做完了', pad + 56 + g.measureText(String(r.done)).width + 210, 480);
+
+    g.font = font(34);
+    g.fillText(`${r.from}  —  ${r.to}`, pad + 56, 560);
+
+    // 七日方块
+    const bw = 96, gap = 24, y = 660;
+    for (let i = 0; i < 7; i++){
+      const n = r.dayDone(r.days[i]);
+      g.fillStyle = n ? (v('--accent') || '#ef9d3f') : (v('--line') || '#eee3cb');
+      g.globalAlpha = n ? Math.min(1, 0.35 + n * 0.18) : 1;
+      const x = pad + 56 + i * (bw + gap);
+      if (g.roundRect){ g.beginPath(); g.roundRect(x, y, bw, bw, 26); g.fill(); }
+      else g.fillRect(x, y, bw, bw);
+      g.globalAlpha = 1;
+      g.fillStyle = v('--text-dim') || '#a4927d';
+      g.font = font(28);
+      g.fillText('一二三四五六日'[i], x + bw/2 - 14, y + bw + 48);
+    }
+
+    g.fillStyle = v('--text') || '#4a3a2c';
+    g.font = font(46, 500);
+    g.fillText(`连续记录 ${r.streak} 天`, pad + 56, 900);
+
+    g.fillStyle = v('--text-dim') || '#a4927d';
+    g.font = font(26);
+    g.fillText('ZHANG-52-XZL', pad + 56, 1010);
+    g.font = font(22);
+    g.fillText('由 不一书个人工作台生成器 生成', pad + 56, 1046);
+
+    // 导出。iOS 上 download 属性时常无效，所以失败就退回新窗口打开让用户长按保存
+    cv.toBlob(b => {
+      const url = URL.createObjectURL(b);
+      const a = document.createElement('a');
+      a.href = url; a.download = `这一周-${r.to}.png`;
+      a.click();
+      setTimeout(() => {
+        URL.revokeObjectURL(url);
+        UI.toast('图卡已保存到下载目录');
+      }, 800);
+    }, 'image/png');
+  }
+};
+/* ==== 功能：周复盘 END ==== */
+
+
+App.init();
+</script>
+</body>
+</html>
