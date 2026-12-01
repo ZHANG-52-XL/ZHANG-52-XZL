@@ -496,7 +496,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
             <button class="btn ghost" style="margin-left:auto;padding:7px 14px" onclick="Hot.refresh()">刷新</button>
           </div>
           <div id="hotList"></div>
-          <p class="hint">数据来自微博热搜公开接口，点标题跳微博原文。</p>
+          <p class="hint">数据来自 IT之家官方 RSS（当日科技热点，更新频繁），经 rss2json 中转，点标题跳原文。</p>
         </div>
       </div>
     </section>
@@ -2276,11 +2276,14 @@ const News = {
 /* ==== 功能：AI资讯 END ==== */
 
 /* ==== 功能：热点 START ====
-   数据源：60s API 的微博热搜（实测 CORS 通，返回真实热搜数据）。
-   缓存 30 分钟；失败时降级为跳转微博热搜页。 */
+   2026-12-01 审计修复：原数据源 60s API 的微博热搜已下线（实测 error 1027），
+   vvhan / 聚合站 / RSSHub 公共实例全挂（逐一实测）。改用 IT之家官方 RSS
+   （当日科技热点，更新频繁），走与资讯页同一条已验证稳定的 rss2json 路径。
+   缓存 30 分钟；失败时降级为跳转入口，绝不显示编造内容。 */
 const Hot = {
-  FEED: 'https://60s.viki.moe/v2/weibo',
-  SITE: 'https://s.weibo.com/top/summary',
+  FEED: 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent('https://www.ithome.com/rss/'),
+  SITE: 'https://www.ithome.com/',
+  SRC: 'IT之家',
   CACHE_MS: 30 * 60 * 1000,
   _loading: false,
 
@@ -2295,13 +2298,14 @@ const Hot = {
     const hit = Store.get('_hotCache');
     if (hit && Date.now() - hit.ts < this.CACHE_MS) return this.paint(hit.items, hit.ts);
     this._loading = true;
-    box.innerHTML = '<div class="empty">正在拉取热搜…</div>';
+    box.innerHTML = '<div class="empty">正在拉取热点…</div>';
     try {
       const r = await fetch(this.FEED);
       const j = await r.json();
-      if (!Array.isArray(j.data)) throw new Error('feed error');
-      const items = j.data.slice(0, 30).map(x => ({
-        title: x.title || '', link: x.link || '', hot: x.hot_value || 0
+      if (!j || j.status !== 'ok' || !Array.isArray(j.items)) throw new Error('feed error');
+      const items = j.items.slice(0, 30).map(x => ({
+        title: x.title || '', link: x.link || '',
+        date: (x.pubDate || '').replace('T', ' ').slice(5, 16)
       }));
       Store.set('_hotCache', { ts: Date.now(), items });
       this.paint(items, Date.now());
@@ -2315,15 +2319,15 @@ const Hot = {
     if (upd) upd.textContent = '更新于 ' + new Date(ts).toLocaleTimeString('zh-CN', { hour:'2-digit', minute:'2-digit' });
     if (box) box.innerHTML = items.map((x, i) => `<div class="news">
           <a href="${Util.esc(x.link || this.SITE)}" target="_blank" rel="noopener">${i + 1}. ${Util.esc(x.title)}</a>
-          <div class="src">来源：微博热搜 · 热度 ${Number(x.hot).toLocaleString('zh-CN')}</div>
+          <div class="src">来源：${this.SRC}${x.date ? ' · ' + Util.esc(x.date) : ''}</div>
         </div>`).join('');
   },
   paintFail(){
     const box = document.getElementById('hotList');
     const upd = document.getElementById('hotUpdated');
     if (upd) upd.textContent = '';
-    if (box) box.innerHTML = `<div class="empty">热搜接口暂时不通<br>
-      <a class="btn ghost" style="display:inline-block;margin-top:10px;text-decoration:none" href="${this.SITE}" target="_blank" rel="noopener">直接去微博热搜看看</a></div>`;
+    if (box) box.innerHTML = `<div class="empty">热点接口暂时不通<br>
+      <a class="btn ghost" style="display:inline-block;margin-top:10px;text-decoration:none" href="${this.SITE}" target="_blank" rel="noopener">直接去 IT之家看看</a></div>`;
   }
 };
 /* ==== 功能：热点 END ==== */
