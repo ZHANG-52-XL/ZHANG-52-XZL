@@ -358,87 +358,117 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);
 
   <main class="main" id="main">
 
-    <!-- ==== 功能：待办 START ==== -->
-    <section class="page" id="page-todos">
-      <div class="page-title">今日待办</div>
-      <div class="page-sub">勾一下就完成，完成的自动沉底</div>
+    <!-- ==== 功能：记录（待办 / 备忘录 / 笔记 三标签） START ==== -->
+    <section class="page" id="page-record">
+      <div class="page-title">记录</div>
+      <div class="page-sub">待办管今天，备忘管灵感，笔记管沉淀</div>
       <div class="card wide">
-        <div class="row">
-          <input type="text" id="todoInput" placeholder="要做什么？回车也能添加">
-          <button class="btn" onclick="Todos.add()">添加</button>
+        <div class="tabs" id="recordTabs">
+          <button id="rtab-todos" class="on" onclick="Record.tab('todos')">✅ 待办</button>
+          <button id="rtab-memo" onclick="Record.tab('memo')">📝 备忘录</button>
+          <button id="rtab-notes" onclick="Record.tab('notes')">📒 笔记</button>
         </div>
-        <div id="todoStats" class="stat" style="margin-top:12px"></div>
-        <div id="todoList" style="margin-top:4px"></div>
+      </div>
+      <div id="panelTodos" style="display:contents">
+        <div class="card wide">
+          <div class="row">
+            <input type="text" id="todoInput" placeholder="要做什么？回车也能添加">
+            <button class="btn" onclick="Todos.add()">添加</button>
+          </div>
+          <div id="todoStats" class="stat" style="margin-top:12px"></div>
+          <div id="todoList" style="margin-top:4px"></div>
+        </div>
+      </div>
+      <div id="panelMemo" style="display:none">
+        <div class="card wide">
+          <div class="row">
+            <input type="text" id="memoInput" placeholder="随手记一条，比如：明天带万用表">
+            <button class="btn" onclick="Memo.add()">记下</button>
+          </div>
+          <div id="memoList" style="margin-top:4px"></div>
+        </div>
+      </div>
+      <div id="panelNotes" style="display:none">
+        <div class="card wide">
+          <input type="text" id="noteTitle" placeholder="标题，比如：10kV 配电室改造 · 会议纪要">
+          <textarea id="noteBody" placeholder="正文…（设计参数、计算结果、待确认事项）" style="margin-top:8px"></textarea>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" onclick="Notes.save()">保存笔记</button>
+            <button class="btn ghost" id="noteCancel" onclick="Notes.cancel()" style="display:none">取消编辑</button>
+          </div>
+        </div>
+        <div class="card wide">
+          <div class="row">
+            <input type="text" id="noteSearch" placeholder="搜标题…" oninput="Notes.render()">
+          </div>
+          <div id="noteList" style="margin-top:4px"></div>
+        </div>
       </div>
     </section>
-    <!-- ==== 功能：待办 END ==== -->
+    <!-- ==== 功能：记录 END ==== -->
 
-    <!-- ==== 功能：备忘录 START ==== -->
-    <section class="page" id="page-memo">
-      <div class="page-title">备忘录</div>
-      <div class="page-sub">随手记，求快不求全</div>
+    <!-- ==== 功能：生活（打卡 / 周复盘 / 恋爱时长 三标签） START ==== -->
+    <section class="page" id="page-life">
+      <div class="page-title">生活</div>
+      <div class="page-sub">打卡、喝水、恋爱时长——日子是记出来的</div>
       <div class="card wide">
-        <div class="row">
-          <input type="text" id="memoInput" placeholder="随手记一条，比如：明天带万用表">
-          <button class="btn" onclick="Memo.add()">记下</button>
+        <div class="tabs" id="lifeTabs">
+          <button id="ltab-study" class="on" onclick="Life.tab('study')">🔥 打卡</button>
+          <button id="ltab-recap" onclick="Life.tab('recap')">📊 周复盘</button>
+          <button id="ltab-countdown" onclick="Life.tab('countdown')">❤ 恋爱时长</button>
         </div>
-        <div id="memoList" style="margin-top:4px"></div>
+      </div>
+      <div id="panelStudy" style="display:contents">
+        <div class="card wide">
+          <div class="hero num" style="margin-bottom:4px"><span id="studyStreak">0</span><span class="unit">天连续</span></div>
+          <button class="bigbtn" id="studyBtn" onclick="Study.toggle()">🔥 今天打卡</button>
+          <div class="dots" id="studyDots"></div>
+          <div class="dots-lab"><span>六天前</span><span>五</span><span>四</span><span>三</span><span>前天</span><span>昨天</span><span>今天</span></div>
+        </div>
+        <div class="card wide">
+          <h2>💧 喝水</h2>
+          <div class="hero num" style="font-size:32px;margin-bottom:2px"><span id="waterCount">0</span><span class="unit">/ 8 杯</span></div>
+          <div class="row" style="margin-top:10px">
+            <button class="bigbtn" onclick="Water.add()">记一杯</button>
+          </div>
+          <button class="btn ghost" onclick="Water.undo()" style="margin-top:8px">记错了，撤一杯</button>
+          <div class="bar"><i id="waterBar" style="width:0%"></i></div>
+          <div class="stat"><span>目标 8 杯</span><span id="waterHint"></span></div>
+          <p class="hint">久坐的工程师，杯子放键盘边上。数据计入每周复盘。</p>
+        </div>
+        <div class="card wide">
+          <h2>📖 今天学了什么</h2>
+          <div class="row">
+            <input type="text" id="studyNote" placeholder="比如：注册电气工程师真题 · 供配电 1 小时">
+            <button class="btn" onclick="Study.saveNote()">记下</button>
+          </div>
+          <p class="hint" id="studyNoteHint"></p>
+        </div>
+      </div>
+      <div id="panelRecap" style="display:none">
+        <div class="card wide">
+          <div id="recapBody"></div>
+          <div class="row" style="margin-top:18px">
+            <button class="btn" onclick="Recap.makeCard()">生成图卡</button>
+          </div>
+          <p class="hint">生成一张能存下来的图，想发就发。图上不含你的具体记录内容。</p>
+        </div>
+      </div>
+      <div id="panelCountdown" style="display:none">
+        <div class="card wide" id="cdHeroCard">
+          <div id="cdHero"></div>
+        </div>
+        <div class="card wide">
+          <div class="row">
+            <input type="text" id="cdTitle" placeholder="日子名称，比如：在一起 / 第一次见面">
+            <input type="date" id="cdDate" style="max-width:170px">
+            <button class="btn" onclick="Countdown.add()">添加</button>
+          </div>
+          <div id="cdList" style="margin-top:4px"></div>
+        </div>
       </div>
     </section>
-    <!-- ==== 功能：备忘录 END ==== -->
-
-    <!-- ==== 功能：工作笔记 START ==== -->
-    <section class="page" id="page-notes">
-      <div class="page-title">工作笔记</div>
-      <div class="page-sub">整理成条目的工作内容，可编辑可搜索</div>
-      <div class="card wide">
-        <input type="text" id="noteTitle" placeholder="标题，比如：10kV 配电室改造 · 会议纪要">
-        <textarea id="noteBody" placeholder="正文…（设计参数、计算结果、待确认事项）" style="margin-top:8px"></textarea>
-        <div class="row" style="margin-top:10px">
-          <button class="btn" onclick="Notes.save()">保存笔记</button>
-          <button class="btn ghost" id="noteCancel" onclick="Notes.cancel()" style="display:none">取消编辑</button>
-        </div>
-      </div>
-      <div class="card wide">
-        <div class="row">
-          <input type="text" id="noteSearch" placeholder="搜标题…" oninput="Notes.render()">
-        </div>
-        <div id="noteList" style="margin-top:4px"></div>
-      </div>
-    </section>
-    <!-- ==== 功能：工作笔记 END ==== -->
-
-    <!-- ==== 功能：学习打卡 START ==== -->
-    <section class="page" id="page-study">
-      <div class="page-title">学习打卡</div>
-      <div class="page-sub">网页做不到到点提醒，打开时看到没打就来一下</div>
-      <div class="card wide">
-        <div class="hero num" style="margin-bottom:4px"><span id="studyStreak">0</span><span class="unit">天连续</span></div>
-        <button class="bigbtn" id="studyBtn" onclick="Study.toggle()">🔥 今天打卡</button>
-        <div class="dots" id="studyDots"></div>
-        <div class="dots-lab"><span>六天前</span><span>五</span><span>四</span><span>三</span><span>前天</span><span>昨天</span><span>今天</span></div>
-      </div>
-      <div class="card wide">
-        <h2>💧 喝水</h2>
-        <div class="hero num" style="font-size:32px;margin-bottom:2px"><span id="waterCount">0</span><span class="unit">/ 8 杯</span></div>
-        <div class="row" style="margin-top:10px">
-          <button class="bigbtn" onclick="Water.add()">记一杯</button>
-        </div>
-        <button class="btn ghost" onclick="Water.undo()" style="margin-top:8px">记错了，撤一杯</button>
-        <div class="bar"><i id="waterBar" style="width:0%"></i></div>
-        <div class="stat"><span>目标 8 杯</span><span id="waterHint"></span></div>
-        <p class="hint">久坐的工程师，杯子放键盘边上。数据计入每周复盘。</p>
-      </div>
-      <div class="card wide">
-        <h2>📖 今天学了什么</h2>
-        <div class="row">
-          <input type="text" id="studyNote" placeholder="比如：注册电气工程师真题 · 供配电 1 小时">
-          <button class="btn" onclick="Study.saveNote()">记下</button>
-        </div>
-        <p class="hint" id="studyNoteHint"></p>
-      </div>
-    </section>
-    <!-- ==== 功能：学习打卡 END ==== -->
+    <!-- ==== 功能：生活 END ==== -->
 
     <!-- ==== 功能：旅行足迹 START ==== -->
     <section class="page" id="page-travel">
@@ -484,34 +514,21 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);
     </section>
     <!-- ==== 功能：旅行足迹 END ==== -->
 
-    <!-- ==== 功能：恋爱时长（原倒计时） START ==== -->
-    <section class="page" id="page-countdown">
-      <div class="page-title">恋爱时长</div>
-      <div class="page-sub">在一起的日子、纪念日、每一次值得倒数的大事</div>
-      <div class="card wide" id="cdHeroCard">
-        <div id="cdHero"></div>
-      </div>
-      <div class="card wide">
-        <div class="row">
-          <input type="text" id="cdTitle" placeholder="日子名称，比如：在一起 / 第一次见面">
-          <input type="date" id="cdDate" style="max-width:170px">
-          <button class="btn" onclick="Countdown.add()">添加</button>
-        </div>
-        <div id="cdList" style="margin-top:4px"></div>
-      </div>
-    </section>
-    <!-- ==== 功能：恋爱时长（原倒计时） END ==== -->
+    <!-- （恋爱时长已并入 page-life 的「恋爱时长」标签） -->
 
-    <!-- ==== 功能：AI资讯 + 当日热点（合并页） START ==== -->
-    <section class="page" id="page-news">
-      <div class="page-title">资讯 · 热点</div>
-      <div class="page-sub">打开时自动拉取最新内容，每条都注明来源、可跳原文</div>
+    <!-- ==== 功能：AI（资讯 / 热点 / 问答 三标签） START ==== -->
+    <section class="page" id="page-ai">
+      <div class="page-title">AI</div>
+      <div class="page-sub">AI 看世界，也帮你看——资讯、热点、问答在一处</div>
       <div class="card wide">
         <div class="tabs" id="infoTabs">
           <button id="tabNews" class="on" onclick="Info.tab('news')">🤖 AI 资讯</button>
           <button id="tabHot" onclick="Info.tab('hot')">📰 今日热点</button>
+          <button id="tabChat" onclick="Info.tab('chat')">💬 问 AI</button>
         </div>
-        <div id="panelNews">
+      </div>
+      <div id="panelNews" style="display:contents">
+        <div class="card wide">
           <div class="tabs" id="newsTabs"></div>
           <div class="row" style="margin-bottom:6px">
             <span class="hint" style="margin:0" id="newsUpdated"></span>
@@ -520,7 +537,9 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);
           <div id="newsList"></div>
           <p class="hint">数据来自各站公开 RSS（量子位、雷峰网），接口偶尔抽风时会显示跳转入口，不会白屏。</p>
         </div>
-        <div id="panelHot" style="display:none">
+      </div>
+      <div id="panelHot" style="display:none">
+        <div class="card wide">
           <div class="row" style="margin-bottom:6px">
             <span class="hint" style="margin:0" id="hotUpdated"></span>
             <button class="btn ghost" style="margin-left:auto;padding:7px 14px" onclick="Hot.refresh()">刷新</button>
@@ -529,40 +548,23 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);
           <p class="hint">数据来自 IT之家官方 RSS（当日科技热点，更新频繁），经 rss2json 中转，点标题跳原文。</p>
         </div>
       </div>
-    </section>
-    <!-- ==== 功能：AI资讯 + 当日热点（合并页） END ==== -->
-
-    <!-- ==== 功能：AI问答 START ==== -->
-    <section class="page" id="page-chat">
-      <div class="page-title">AI 问答</div>
-      <div class="page-sub">WorkBuddy 智能模型驱动 · 技术问题、资讯解读都可以问</div>
-      <div class="card wide">
-        <div id="chatBox" class="chatbox"></div>
-        <div class="row" style="margin-top:12px">
-          <input type="text" id="chatInput" placeholder="问点什么…回车发送" onkeydown="if(event.key==='Enter')Chat.send()">
-          <button class="btn" onclick="Chat.send()">发送</button>
-        </div>
-        <div class="row" style="margin-top:8px">
-          <button class="btn ghost" style="padding:7px 14px" onclick="Chat.clear()">清空对话</button>
-          <span class="hint" style="margin:0">对话只留在本页内存里，刷新即清空</span>
+      <div id="panelChat" style="display:none">
+        <div class="card wide">
+          <div id="chatBox" class="chatbox"></div>
+          <div class="row" style="margin-top:12px">
+            <input type="text" id="chatInput" placeholder="问点什么…回车发送" onkeydown="if(event.key==='Enter')Chat.send()">
+            <button class="btn" onclick="Chat.send()">发送</button>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn ghost" style="padding:7px 14px" onclick="Chat.clear()">清空对话</button>
+            <span class="hint" style="margin:0">对话只留在本页内存里，刷新即清空</span>
+          </div>
         </div>
       </div>
     </section>
-    <!-- ==== 功能：AI问答 END ==== -->
+    <!-- ==== 功能：AI END ==== -->
 
-    <!-- ==== 功能：周复盘 START ==== -->
-    <section class="page" id="page-recap">
-      <div class="page-title">这一周</div>
-      <div class="page-sub">周日晚上看一眼，比任何提醒都管用</div>
-      <div class="card wide">
-        <div id="recapBody"></div>
-        <div class="row" style="margin-top:18px">
-          <button class="btn" onclick="Recap.makeCard()">生成图卡</button>
-        </div>
-        <p class="hint">生成一张能存下来的图，想发就发。图上不含你的具体记录内容。</p>
-      </div>
-    </section>
-    <!-- ==== 功能：周复盘 END ==== -->
+    <!-- （周复盘已并入 page-life 的「周复盘」标签） -->
 
     <!-- 设置页是必备的，不要删 -->
     <!-- ==== 功能：设置 START ==== -->
@@ -1029,34 +1031,39 @@ const UI = {
    App · 路由与启动
    ═══════════════════════════════════════════════════════════ */
 const App = {
-  /* 侧栏图标：线性 SVG（Lucide 风格，1.8 描边），icon 字段存 path，渲染时包上 svg 壳 */
+  /* 侧栏图标：线性 SVG（Lucide 风格，1.8 描边），icon 字段存 path，渲染时包上 svg 壳。
+     六个入口：记录 / 生活 / 足迹 / AI / 股市 + 设置沉底；
+     旧路由（todos/memo/…）经 LEGACY 无感迁移到新页面的对应标签。 */
+  LEGACY: {
+    todos:['record','todos'],   memo:['record','memo'],      notes:['record','notes'],
+    study:['life','study'],     recap:['life','recap'],      countdown:['life','countdown'],
+    news:['ai','news'],         hot:['ai','hot'],            chat:['ai','chat']
+  },
   routes: [
-    { id:'todos',     icon:'<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
-                      name:'待办',      onShow: () => Todos.render()     },
-    { id:'memo',      icon:'<path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11l5-5V5a2 2 0 0 0-2-2Z"/><path d="M15 21v-4a2 2 0 0 1 2-2h4"/>',
-                      name:'备忘录',    onShow: () => Memo.render()      },
-    { id:'notes',     icon:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
-                      name:'笔记',      onShow: () => Notes.render()     },
-    { id:'study',     icon:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
-                      name:'打卡',      onShow: () => { Study.render(); Water.render(); } },
-    { id:'travel',    icon:'<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
-                      name:'足迹',      onShow: () => { Travel.render(); Globe.wake(); } },
-    { id:'countdown', icon:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
-                      name:'恋爱时长',  onShow: () => Countdown.render() },
-    { id:'news',      icon:'<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><rect width="8" height="4" x="10" y="6" rx="1"/><path d="M18 14h-8"/><path d="M15 18h-5"/>',
-                      name:'资讯',      onShow: () => Info.tab(Info.cur) },
-    { id:'chat',      icon:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
-                      name:'问答',      onShow: () => Chat.render()      },
-    { id:'recap',     icon:'<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
-                      name:'复盘',      onShow: () => Recap.render()     },
-    { id:'stock',     icon:'<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
-                      name:'股市',      onShow: () => Stock.show()       },
-    { id:'settings',  icon:'<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
-                      name:'设置',      onShow: () => Settings.render()  }
+    { id:'record',   icon:'<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+                     name:'记录',   onShow: () => Record.render() },
+    { id:'life',     icon:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+                     name:'生活',   onShow: () => Life.render() },
+    { id:'travel',   icon:'<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+                     name:'足迹',   onShow: () => { Travel.render(); Globe.wake(); } },
+    { id:'ai',       icon:'<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/>',
+                     name:'AI',    onShow: () => Info.tab(Info.cur) },
+    { id:'stock',    icon:'<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+                     name:'股市',   onShow: () => Stock.show() },
+    { id:'settings', icon:'<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+                     name:'设置',   onShow: () => Settings.render() }
   ],
 
   go(id){
-    if (!this.routes.some(r => r.id === id)) id = this.routes[0].id;  // 旧路由（如已合并的页面）安全回落
+    // 旧路由无感迁移：todos → record 页的「待办」标签，其余同理
+    const lg = this.LEGACY[id];
+    if (lg && !this.routes.some(r => r.id === id)) {
+      if (lg[0] === 'record') Record.cur = lg[1];
+      if (lg[0] === 'life') Life.cur = lg[1];
+      if (lg[0] === 'ai') Info.cur = lg[1];
+      id = lg[0];
+    }
+    if (!this.routes.some(r => r.id === id)) id = this.routes[0].id;  // 未知路由安全回落
     document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
     document.getElementById('page-' + id)?.classList.add('on');
     document.querySelectorAll('#nav button').forEach(b =>
@@ -1227,10 +1234,11 @@ const Notes = {
     const n = Store.list('note').find(x => x.id === id);
     if (!n) return;
     this._edit = id;
+    Record.tab('notes');   // 笔记已并入「记录」页，编辑时切到笔记标签并滚到表单
     document.getElementById('noteTitle').value = n.title || '';
     document.getElementById('noteBody').value  = n.body || '';
     document.getElementById('noteCancel').style.display = '';
-    document.getElementById('page-notes').scrollIntoView({ behavior:'smooth' });
+    document.getElementById('noteTitle').scrollIntoView({ behavior:'smooth', block:'center' });
   },
   cancel(){
     this._edit = null;
@@ -2241,21 +2249,64 @@ const Countdown = {
 };
 /* ==== 功能：恋爱时长 END ==== */
 
-/* ==== 功能：资讯·热点 页内切换 START ====
-   资讯和热点合并成一页，顶部板块按钮切换；记住上次看的板块 */
+/* ==== 功能：记录页（待办 / 备忘录 / 笔记 三标签切换） START ====
+   三个 panel 用 display:contents 显示 —— 卡片直接参与页面网格，不产生嵌套盒子 */
+const Record = {
+  cur: 'todos',
+  tab(name){
+    if (!['todos','memo','notes'].includes(name)) name = 'todos';
+    this.cur = name;
+    document.getElementById('panelTodos').style.display = name === 'todos' ? 'contents' : 'none';
+    document.getElementById('panelMemo').style.display  = name === 'memo'  ? 'contents' : 'none';
+    document.getElementById('panelNotes').style.display = name === 'notes' ? 'contents' : 'none';
+    ['todos','memo','notes'].forEach(n =>
+      document.getElementById('rtab-' + n)?.classList.toggle('on', n === name));
+    if (name === 'todos') Todos.render();
+    if (name === 'memo') Memo.render();
+    if (name === 'notes') Notes.render();
+  },
+  render(){ this.tab(this.cur); }
+};
+/* ==== 功能：记录页 END ==== */
+
+/* ==== 功能：生活页（打卡 / 周复盘 / 恋爱时长 三标签切换） START ==== */
+const Life = {
+  cur: 'study',
+  tab(name){
+    if (!['study','recap','countdown'].includes(name)) name = 'study';
+    this.cur = name;
+    document.getElementById('panelStudy').style.display = name === 'study' ? 'contents' : 'none';
+    document.getElementById('panelRecap').style.display = name === 'recap' ? 'contents' : 'none';
+    document.getElementById('panelCountdown').style.display = name === 'countdown' ? 'contents' : 'none';
+    ['study','recap','countdown'].forEach(n =>
+      document.getElementById('ltab-' + n)?.classList.toggle('on', n === name));
+    if (name === 'study') { Study.render(); Water.render(); }
+    if (name === 'recap') Recap.render();
+    if (name === 'countdown') Countdown.render();
+  },
+  render(){ this.tab(this.cur); }
+};
+/* ==== 功能：生活页 END ==== */
+
+/* ==== 功能：AI 页内切换（资讯 / 热点 / 问答） START ====
+   资讯和热点和问答合并成一页，顶部板块按钮切换；记住上次看的板块 */
 const Info = {
   cur: 'news',
   tab(name){
-    if (name !== 'news' && name !== 'hot') name = 'news';
+    if (name !== 'news' && name !== 'hot' && name !== 'chat') name = 'news';
     this.cur = name;
-    document.getElementById('panelNews').style.display = name === 'news' ? '' : 'none';
-    document.getElementById('panelHot').style.display  = name === 'hot'  ? '' : 'none';
+    document.getElementById('panelNews').style.display = name === 'news' ? 'contents' : 'none';
+    document.getElementById('panelHot').style.display  = name === 'hot'  ? 'contents' : 'none';
+    document.getElementById('panelChat').style.display = name === 'chat' ? 'contents' : 'none';
     document.getElementById('tabNews').classList.toggle('on', name === 'news');
     document.getElementById('tabHot').classList.toggle('on', name === 'hot');
-    if (name === 'news') News.render(); else Hot.render();
+    document.getElementById('tabChat').classList.toggle('on', name === 'chat');
+    if (name === 'news') News.render();
+    if (name === 'hot') Hot.render();
+    if (name === 'chat') Chat.render();
   }
 };
-/* ==== 功能：资讯·热点 页内切换 END ==== */
+/* ==== 功能：AI 页内切换 END ==== */
 
 /* ==== 功能：AI资讯 START ====
    数据源：量子位 / 雷峰网的公开 RSS，经 rss2json 中转（实测支持浏览器直连，免 key）。
