@@ -24,36 +24,43 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="XZL">
-<meta name="theme-color" content="#f3e7c6">
+<meta name="theme-color" content="#E8E0C0">
 
 <style>
-/* ==== 主题变量 · 奶油小鸭（配色不变）· 办公风版式 ==== */
+/* ==== 主题变量 · Lo-Fi 手账 Zine（riso 印刷 × 纸黄桌面 × 系统字体混排） ====
+   方向：这个工作台的本质是一本手账——纸黄底、贴纸、荧光笔划线、错版印刷。
+   鸭橙 #ef9d3f 保留为品牌色（与旧版联系），背景从奶油加深为 Lo-Fi 规范的纸黄。 */
 :root{
-  --bg:#f8f3e6;
-  --sidebar:#f3e7c6;
-  --sidebar-text:#6b4f3a;
-  --sidebar-active:#ef9d3f;
-  --card:#fffcf4;
-  --text:#4a3a2c;
-  --text-dim:#a4927d;
-  --accent:#ef9d3f;
-  --radius:10px;             /* 办公风：圆角收敛，工整不软萌 */
-  --radius-s:6px;            /* 输入框 / 按钮用小圆角 */
-  --shadow:none;             /* 去投影，靠 1px 边框撑结构感 */
-  --font:-apple-system,"PingFang SC",system-ui,sans-serif;
-  --line:#eee3cb;          /* 1px 细边框色。现代审美用细线，不用投影 */
+  --bg:#E8E0C0;              /* Lo-Fi paper-yellow */
+  --sidebar:#DDD3B0;
+  --sidebar-text:#4a4030;
+  --sidebar-active:#FAF6E7;  /* 激活项 = 一张贴纸（亮纸白） */
+  --card:#FAF6E7;            /* 卡片 = 贴在页面上的亮纸条 */
+  --text:#3d3426;            /* 深棕墨 */
+  --text-dim:#8a7c60;
+  --accent:#ef9d3f;          /* 鸭橙：品牌延续 */
+  --ink:#3d3426;             /* 印刷墨色（边框/阴影用） */
+  --riso1:rgba(255,0,110,.42);  /* riso 错版红版 */
+  --riso2:rgba(0,210,190,.42);  /* riso 错版青版 */
+  --hl:rgba(255,214,90,.5);     /* 荧光笔黄 */
+  --radius:4px;              /* Lo-Fi 矩形感：圆角收敛到印刷品级别 */
+  --radius-s:3px;
+  --shadow:3px 3px 0 rgba(61,52,38,.12);   /* hard offset 无模糊 —— riso 套印感 */
+  --font:-apple-system,"PingFang SC",system-ui,sans-serif;          /* 正文：黑体 */
+  --serif:'Songti SC','STSong','SimSun','Times New Roman',serif;    /* 标题：宋体（报纸感） */
+  --mono:'Courier New',ui-monospace,'SF Mono',Menlo,Consolas,monospace; /* 数字：Courier（打字机） */
+  --line:#d8cba6;
 
-  /* 字号阶梯 —— 故意拉开跨度。所有字号都差不多，是业余感最大的来源 */
-  --fs-hero:40px;   /* 英雄元素：每页最大的那一个数字或标题，其余全部退后 */
+  /* 字号阶梯 */
+  --fs-hero:40px;
   --fs-title:22px;
   --fs-body:16px;   /* 输入框不得低于 16px，否则 iOS 会自动放大整页 */
   --fs-meta:13px;
 
-  --pad:18px;       /* 卡片内边距。留白是最便宜的高级感，宽屏下会变大 */
+  --pad:18px;
   --gap:12px;
-  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
-  --ease:cubic-bezier(.4,0,.2,1);
-  --dur:.18s;
+  --ease:cubic-bezier(.2,1.1,.4,1);  /* 快速落定，带一点 overshoot —— 贴纸「啪」地贴上 */
+  --dur:.16s;
 }
 
 /* ==== 基础 ==== */
@@ -65,33 +72,56 @@ body{
   -webkit-font-smoothing:antialiased;
   overflow:hidden; /* 整页不滚，只让内容区滚 —— 避免 iOS 橡皮筋把侧边栏拽走 */
 }
-.app{display:flex;height:100%}
+/* 纸张噪点：feTurbulence 生成 4% 的纤维感，让纸黄真像纸而不是色块 */
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.3 0 0 0 0 0.2 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.app{display:flex;height:100%;position:relative;z-index:1}
 
-/* ==== 侧边栏：常驻窄条 ==== */
+/* ==== 侧边栏：手账的脊 ==== */
 .side{
   width:76px;flex-shrink:0;background:var(--sidebar);
+  border-right:1px solid var(--line);
   display:flex;flex-direction:column;
   padding:calc(12px + env(safe-area-inset-top,0)) 6px calc(12px + env(safe-area-inset-bottom,0));
   overflow-y:auto;-webkit-overflow-scrolling:touch;
 }
 .side::-webkit-scrollbar{display:none}
-.brand{text-align:center;margin-bottom:14px;flex-shrink:0}
+.brand{text-align:center;margin-bottom:14px;flex-shrink:0;position:relative;padding-top:6px}
+/* 头像上贴一条和纸胶带 —— 这个本子是有主人的 */
+.brand::before{
+  content:'';position:absolute;top:0;left:50%;width:44px;height:12px;
+  transform:translateX(-50%) rotate(-2deg);
+  background:rgba(255,214,90,.6);border-left:1px dashed rgba(61,52,38,.25);border-right:1px dashed rgba(61,52,38,.25);
+}
 .brand .avatar{
   width:40px;height:40px;border-radius:50%;object-fit:cover;
-  border:2px solid rgba(255,255,255,.75);
-  box-shadow:0 1px 4px rgba(0,0,0,.12);
+  border:2px solid #fff;
+  box-shadow:2px 2px 0 rgba(61,52,38,.15);
 }
-.brand .name{font-size:10px;color:var(--sidebar-text);opacity:.9;margin-top:5px;line-height:1.3;word-break:break-all}
-.nav{display:flex;flex-direction:column;gap:4px}
+.brand .name{font-size:10px;color:var(--sidebar-text);opacity:.9;margin-top:5px;line-height:1.3;word-break:break-all;font-family:var(--mono)}
+.nav{display:flex;flex-direction:column;gap:5px;padding:0 2px}
 .nav button{
-  border:none;background:transparent;font-family:inherit;
-  padding:9px 2px;border-radius:8px;
+  border:1px solid transparent;background:transparent;font-family:inherit;
+  padding:9px 2px;border-radius:var(--radius-s);
   color:var(--sidebar-text);font-size:11px;line-height:1.3;
 }
 .nav button .ico{display:block;font-size:20px;margin-bottom:3px}
-.nav button.on{background:var(--sidebar-active);color:#fff}
+.nav button:hover{transform:rotate(.5deg)}
+/* 签名动作①：当前页 = 一张贴纸（亮纸白 + 微旋转 + 硬投影 + 胶带压角） */
+.nav button.on{
+  background:var(--sidebar-active);color:var(--ink);
+  border:1px solid var(--ink);transform:rotate(-1.4deg);
+  box-shadow:2px 2px 0 rgba(61,52,38,.22);position:relative;
+}
+.nav button.on::before{
+  content:'';position:absolute;top:-4px;left:50%;width:26px;height:9px;
+  transform:translateX(-50%) rotate(2.5deg);
+  background:rgba(255,214,90,.65);border-left:1px dashed rgba(61,52,38,.2);border-right:1px dashed rgba(61,52,38,.2);
+}
 
-/* ==== 内容区 ==== */
+/* ==== 内容区：贴满纸条的手账页 ==== */
 .main{
   flex:1;min-width:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
   padding:calc(14px + env(safe-area-inset-top,0)) 12px calc(28px + env(safe-area-inset-bottom,0));
@@ -99,124 +129,154 @@ body{
 }
 .page{display:none;flex-direction:column;gap:var(--gap)}
 .page.on{display:flex}
-.page-title{font-size:var(--fs-title);font-weight:600;line-height:1.25;letter-spacing:-.01em;margin-bottom:2px}
-.page-sub{font-size:var(--fs-meta);color:var(--text-dim);margin-top:-6px;margin-bottom:2px}
+/* 页标题：宋体 + 荧光笔划过 —— 手账翻到新的一页 */
+.page-title{
+  font-family:var(--serif);font-size:var(--fs-title);font-weight:700;line-height:1.25;letter-spacing:.02em;margin-bottom:2px;
+  display:inline-block;align-self:flex-start;
+  background:linear-gradient(transparent 62%, var(--hl) 62%);
+  padding:0 4px;transform:rotate(-.3deg);
+}
+.page-sub{font-size:var(--fs-meta);color:var(--text-dim);margin-top:2px;margin-bottom:2px}
 
-/* ==== 卡片 ==== */
+/* ==== 卡片：微旋转交错的纸条 ==== */
 .card{
   background:var(--card);border-radius:var(--radius);
-  border:1px solid var(--line);   /* 细线代替投影 */
+  border:1px solid var(--ink);
   box-shadow:var(--shadow);padding:var(--pad);
+  transform:rotate(-.35deg);
 }
-.card h2{font-size:16px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:7px;
-  padding-bottom:9px;border-bottom:1px solid var(--line)}   /* 办公风：卡片标题带分隔条 */
+.page.on .card:nth-child(odd){transform:rotate(.4deg)}
+.card h2{
+  font-family:var(--serif);font-size:17px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:7px;
+  padding-bottom:9px;border-bottom:1px dashed var(--line)}   /* 手账虚线分隔 */
 .hint{font-size:var(--fs-meta);color:var(--text-dim);margin-top:8px;line-height:1.6}
 .empty{font-size:var(--fs-meta);color:var(--text-dim);text-align:center;padding:22px 0}
 
-/* 英雄元素：每页最大的那一个。数字一律等宽，对齐后立刻专业 */
-.hero{font-size:var(--fs-hero);font-weight:500;line-height:1.1;letter-spacing:-.01em}
+/* 英雄元素：签名动作③ —— Riso 双色错版印刷的数字（印在纸上的真实数据） */
+.hero{
+  font-family:var(--mono);font-size:var(--fs-hero);font-weight:700;line-height:1.1;letter-spacing:.01em;
+  text-shadow:2.5px 0 var(--riso1), -2.5px 0 var(--riso2);
+}
 .num,.hero{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.unit{font-size:var(--fs-meta);color:var(--text-dim);font-weight:400;margin-left:5px}
+.unit{font-size:var(--fs-meta);color:var(--text-dim);font-weight:400;margin-left:5px;font-family:var(--font);text-shadow:none}
 
 /* ==== 表单：字号必须 >=16px，否则 iOS 会自动放大整页 ==== */
 input,textarea,select{
   transition:border-color var(--dur) var(--ease);
   width:100%;font-size:var(--fs-body);font-family:inherit;color:var(--text);line-height:1.5;
-  padding:11px 13px;border:1px solid rgba(128,128,128,.28);
-  border-radius:var(--radius-s);background:transparent;
+  padding:11px 13px;border:1px solid rgba(61,52,38,.35);
+  border-radius:var(--radius-s);background:#fff;
 }
 textarea{min-height:88px;resize:vertical;line-height:1.6}
 input::placeholder,textarea::placeholder{color:var(--text-dim)}
-input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:2px 2px 0 rgba(239,157,63,.25)}
+/* 纸片按钮：按下去 = 纸被压平（位移吃掉自己的投影） */
 .btn{
   padding:11px 18px;font-size:15px;font-family:inherit;white-space:nowrap;
-  border:none;border-radius:var(--radius-s);
+  border:1px solid var(--ink);border-radius:var(--radius-s);
   background:var(--accent);color:#fff;
+  box-shadow:2px 2px 0 var(--ink);
 }
-.btn.ghost{background:transparent;color:var(--text);border:1px solid rgba(128,128,128,.3)}
+.btn.ghost{background:#fff;color:var(--text);border:1px solid var(--ink);box-shadow:2px 2px 0 rgba(61,52,38,.18)}
 .btn.danger{background:#d9534f}
-.btn:active{opacity:.75}
+.btn:active{transform:translate(2px,2px);box-shadow:0 0 0 var(--ink)}
 .row{display:flex;gap:8px;align-items:center}
 .row .btn{flex-shrink:0}
 
 /* ==== 列表：实线分隔，工整如表格 ==== */
-.item{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid rgba(128,128,128,.16)}
+.item{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px dashed rgba(61,52,38,.2)}
 .item:last-child{border-bottom:none}
 .item .grow{flex:1;min-width:0;line-height:1.6}
 .item .del{color:var(--text-dim);font-size:16px;background:none;border:none;padding:0 4px;flex-shrink:0}
 .item .edit{color:var(--text-dim);font-size:13px;background:none;border:none;padding:0 4px;flex-shrink:0}
 .box{
   width:21px;height:21px;flex-shrink:0;margin-top:1px;
-  border:2px solid var(--accent);border-radius:4px;
+  border:2px solid var(--ink);border-radius:2px;
   display:flex;align-items:center;justify-content:center;
-  font-size:13px;color:#fff;background:transparent;
+  font-size:13px;color:#fff;background:#fff;
 }
-.item.done .box{background:var(--accent)}
+.item.done .box{background:var(--accent);border-color:var(--accent)}
 .item.done .grow{text-decoration:line-through;color:var(--text-dim)}
 
-/* ==== 提示条 ==== */
+/* ==== 提示条：一张荧光便签 ==== */
 .banner{
-  background:var(--accent);color:#fff;padding:11px 14px;
-  border-radius:var(--radius);font-size:13px;line-height:1.5;
-  display:flex;align-items:center;gap:10px;
+  background:#FFE9A8;color:var(--ink);padding:11px 14px;
+  border:1px solid var(--ink);border-radius:var(--radius);
+  box-shadow:var(--shadow);font-size:13px;line-height:1.5;
+  display:flex;align-items:center;gap:10px;transform:rotate(-.4deg);
 }
 .banner button{
-  margin-left:auto;flex-shrink:0;background:rgba(255,255,255,.22);color:#fff;
-  border:none;padding:6px 12px;border-radius:8px;font-size:13px;font-family:inherit;
+  margin-left:auto;flex-shrink:0;background:#fff;color:var(--ink);
+  border:1px solid var(--ink);padding:6px 12px;border-radius:var(--radius-s);font-size:13px;font-family:inherit;
+  box-shadow:1px 1px 0 rgba(61,52,38,.3);
 }
 .toast{
   position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0));
-  transform:translateX(-50%) translateY(8px);z-index:99;
-  background:rgba(0,0,0,.82);color:#fff;padding:10px 18px;border-radius:8px;
+  transform:translateX(-50%) translateY(8px) rotate(-1deg);z-index:99;
+  background:var(--ink);color:#FAF6E7;padding:10px 18px;border-radius:var(--radius-s);
+  box-shadow:3px 3px 0 rgba(0,0,0,.25);
   font-size:14px;opacity:0;pointer-events:none;
   transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease);
 }
-.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0) rotate(-1deg)}
 
 /* ==== 功能专属样式 ==== */
-/* 大按钮（打卡 / 喝水） */
+/* 大按钮（打卡 / 喝水）：纸片按钮，压平反馈 */
 .bigbtn{
   width:100%;padding:16px;font-size:17px;font-family:inherit;
-  border:none;border-radius:var(--radius-s);
-  background:var(--accent);color:#fff;
+  border:1px solid var(--ink);border-radius:var(--radius-s);
+  background:var(--accent);color:#fff;box-shadow:3px 3px 0 var(--ink);
 }
-.bigbtn.ghosted{background:transparent;color:var(--text);border:1.5px solid var(--accent)}
-.bar{height:8px;background:rgba(0,0,0,.08);border-radius:4px;overflow:hidden;margin:12px 0 6px}
-.bar i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .3s var(--ease)}
+.bigbtn.ghosted{background:#fff;color:var(--text);border:1.5px solid var(--accent);box-shadow:3px 3px 0 rgba(239,157,63,.35)}
+.bigbtn:active{transform:translate(2px,2px);box-shadow:0 0 0 var(--ink)}
+.bar{height:10px;background:rgba(61,52,38,.1);border-radius:2px;overflow:hidden;margin:12px 0 6px;border:1px solid rgba(61,52,38,.25)}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .25s var(--ease)}
 .stat{display:flex;justify-content:space-between;font-size:13px;color:var(--text-dim)}
 
-/* 七日热力格 */
+/* 七日热力格：手账月历格 */
 .dots{display:flex;gap:7px;margin:12px 0 4px}
-.dots i{flex:1;height:26px;border-radius:5px;background:rgba(0,0,0,.07)}
-.dots i.f{background:var(--accent)}
-.dots-lab{display:flex;gap:7px;font-size:10px;color:var(--text-dim)}
+.dots i{flex:1;height:26px;border-radius:2px;background:rgba(61,52,38,.07);border:1px dashed rgba(61,52,38,.3)}
+.dots i.f{background:var(--accent);border:1px solid var(--ink)}
+.dots-lab{display:flex;gap:7px;font-size:10px;color:var(--text-dim);font-family:var(--mono)}
 .dots-lab span{flex:1;text-align:center}
 
 /* 资讯 / 热榜条目 */
-.news{padding:10px 0;border-bottom:1px solid rgba(128,128,128,.16)}
+.news{padding:10px 0;border-bottom:1px dashed rgba(61,52,38,.2)}
 .news:last-child{border-bottom:none}
 .news a{color:var(--text);text-decoration:none;font-size:14px;line-height:1.55;display:block}
-.news .src{font-size:11px;color:var(--text-dim);margin-top:3px}
+.news .src{font-size:11px;color:var(--text-dim);margin-top:3px;font-family:var(--mono)}
 .tabs{display:flex;gap:8px;margin-bottom:10px}
 .tabs button{
   flex:1;padding:9px 4px;font-size:14px;font-family:inherit;
-  border:1px solid rgba(128,128,128,.28);border-radius:8px;
-  background:transparent;color:var(--text);
+  border:1px solid rgba(61,52,38,.35);border-radius:var(--radius-s);
+  background:#fff;color:var(--text);box-shadow:2px 2px 0 rgba(61,52,38,.14);
 }
-.tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tabs button.on{background:var(--accent);color:#fff;border-color:var(--ink);transform:rotate(-.6deg)}
 
-/* 旅行照片网格 */
-.photos{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.photos img{width:31%;aspect-ratio:1;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+/* 旅行照片网格：拍立得墙 —— 白边相纸 + 交错微旋转，hover 摆正 */
+.photos{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.photos img{
+  width:31%;aspect-ratio:1;object-fit:cover;border-radius:0;
+  border:1px solid var(--ink);background:#fff;padding:4px;padding-bottom:14px;
+  box-shadow:2px 2px 0 rgba(61,52,38,.15);
+}
+.photos img:nth-child(odd){transform:rotate(-1.2deg)}
+.photos img:nth-child(even){transform:rotate(.9deg)}
+.photos img:hover{transform:rotate(0)}
 
-/* 3D 足迹地球：暗色太空视口 + 极光渐变（对标 Beyond Coordinates 的氛围） */
+/* 3D 足迹地球：一张贴在页面上的暗色明信片（太空视口本体不变） */
 .globe-box{position:relative}
+.globe-box::before{
+  content:'';position:absolute;top:-6px;left:38%;width:56px;height:12px;z-index:4;
+  transform:rotate(-1.5deg);
+  background:rgba(255,214,90,.6);border-left:1px dashed rgba(61,52,38,.25);border-right:1px dashed rgba(61,52,38,.25);
+}
 .globe-title{position:absolute;top:12px;left:0;right:0;z-index:2;text-align:center;pointer-events:none;
   color:#c6d4e8;font-size:12px;letter-spacing:.1em;text-shadow:0 1px 10px rgba(0,0,0,.9)}
 .globe-title b{color:#fff;font-weight:600}
 .globe-wrap{position:relative;height:340px;border-radius:var(--radius);overflow:hidden;
-  border:1px solid var(--line);
+  border:2px solid var(--ink);box-shadow:4px 4px 0 rgba(61,52,38,.15);
   background:
     radial-gradient(90% 60% at 75% 8%, rgba(52,120,96,.30), transparent 60%),
     radial-gradient(80% 55% at 18% 88%, rgba(38,84,126,.30), transparent 62%),
@@ -226,44 +286,54 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
 .globe-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   font-size:13px;color:#c9bda6;text-align:center;padding:20px;pointer-events:none;line-height:1.7}
 /* 全屏按钮（右上角悬浮） */
-.globe-fsbtn{position:absolute;top:10px;right:10px;z-index:3;width:34px;height:34px;border-radius:9px;
-  border:1px solid rgba(255,255,255,.18);background:rgba(10,14,20,.55);color:#cfe0f5;font-size:16px;line-height:1;
+.globe-fsbtn{position:absolute;top:10px;right:10px;z-index:3;width:34px;height:34px;border-radius:var(--radius-s);
+  border:1px solid rgba(255,255,255,.25);background:rgba(10,14,20,.55);color:#cfe0f5;font-size:16px;line-height:1;
   cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);transition:background .15s}
 .globe-fsbtn:hover{background:rgba(30,42,60,.78)}
 .globe-fsbtn:active{transform:scale(.94)}
 /* iPhone Safari 不支持元素全屏 API 时的 CSS 兜底：整屏覆盖 */
-.globe-wrap.fs{position:fixed;inset:0;z-index:9999;height:100vh;height:100dvh;border-radius:0;border:none}
+.globe-wrap.fs{position:fixed;inset:0;z-index:9999;height:100vh;height:100dvh;border-radius:0;border:none;box-shadow:none}
 @media (min-width:1100px){ .globe-wrap{height:420px} }
 
-/* 股市：A股惯例涨红跌绿 */
-.stock-up{color:#cf4141}
-.stock-down{color:#1e9e5a}
-.stock-flat{color:#8a93a3}
+/* 股市：A股惯例涨红跌绿（纸底上加深一档保证对比度） */
+.stock-up{color:#c0392b}
+.stock-down{color:#187a48}
+.stock-flat{color:#8a7c60}
 
-/* AI 问答气泡 */
+/* AI 问答气泡：你的话贴橙纸条，AI 的话贴白纸条 */
 .chatbox{display:flex;flex-direction:column;gap:10px;max-height:52vh;overflow-y:auto;padding:4px 2px}
-.msg{max-width:86%;padding:10px 13px;border-radius:10px;font-size:14px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
-.msg.u{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:3px}
-.msg.a{align-self:flex-start;background:rgba(0,0,0,.045);border:1px solid var(--line);border-bottom-left-radius:3px}
+.msg{max-width:86%;padding:10px 13px;border-radius:var(--radius-s);font-size:14px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+.msg.u{align-self:flex-end;background:var(--accent);color:#fff;border:1px solid var(--ink);border-bottom-right-radius:0;box-shadow:2px 2px 0 rgba(61,52,38,.18);transform:rotate(.5deg)}
+.msg.a{align-self:flex-start;background:#fff;color:var(--text);border:1px solid rgba(61,52,38,.4);border-bottom-left-radius:0;box-shadow:2px 2px 0 rgba(61,52,38,.12);transform:rotate(-.4deg)}
 .msg.a.err{color:#c0392b}
 
-/* ════════ 动画 ════════
-   只做「让状态变化可理解」的动画，不做炫技的。
-   这是一天开十次的工具，任何多余动效第十次看就烦了。 */
-@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.page.on > *{animation:rise .26s var(--ease) both}
+/* ════════ 动画 · 手贴节奏 ════════
+   不做流畅弹簧 —— 纸是硬的，贴上去是「啪」一下落定的。
+   每张卡片有自己的 --tilt（微旋转角度），入场动画落到自己的角度，不跳变。 */
+@keyframes stick{
+  from{opacity:0;transform:translateY(-8px) rotate(calc(var(--tilt,0deg) + 1.8deg)) scale(1.04)}
+  70%{opacity:1;transform:translateY(1px) rotate(calc(var(--tilt,0deg) - .5deg))}
+  to{opacity:1;transform:translateY(0) rotate(var(--tilt,0deg))}
+}
+.page.on > *{animation:stick .2s var(--ease) both}
 /* 错开进场，形成自上而下的节奏，只错开前几个免得末尾等太久 */
 .page.on > *:nth-child(1){animation-delay:0s}
-.page.on > *:nth-child(2){animation-delay:.03s}
-.page.on > *:nth-child(3){animation-delay:.06s}
-.page.on > *:nth-child(4){animation-delay:.09s}
-.page.on > *:nth-child(n+5){animation-delay:.12s}
+.page.on > *:nth-child(2){animation-delay:.04s}
+.page.on > *:nth-child(3){animation-delay:.08s}
+.page.on > *:nth-child(4){animation-delay:.12s}
+.page.on > *:nth-child(n+5){animation-delay:.16s}
+/* 各元素的静止 tilt（与动画 to 帧一致） */
+.card{transform:rotate(var(--tilt,-.35deg))}
+.page.on .card:nth-child(odd){--tilt:.4deg}
+.page.on .card:nth-child(even){--tilt:-.35deg}
+.page-title{transform:rotate(var(--tilt,-.3deg))}
+.banner{transform:rotate(var(--tilt,-.4deg))}
 
-.nav button,.btn,.card,.item .box{transition:all var(--dur) var(--ease)}
-.btn:active{opacity:.75;transform:scale(.98)}
+.nav button,.item .box{transition:transform .12s var(--ease),background var(--dur) var(--ease)}
+.nav button.on{transition:transform .14s var(--ease)}
 .item .box{transform:scale(1)}
-.item.done .box{animation:pop .22s var(--ease)}
-@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.18)}100%{transform:scale(1)}}
+.item.done .box{animation:pop .2s var(--ease)}
+@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.15) rotate(3deg)}100%{transform:scale(1)}}
 
 /* 用户在系统里关了动效就一律不放 —— 这不是可选项 */
 @media (prefers-reduced-motion:reduce){
