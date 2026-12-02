@@ -86,27 +86,27 @@ body{
   width:40px;height:40px;border-radius:50%;object-fit:cover;
   border:2px solid #fff;
   box-shadow:0 1px 3px rgba(34,32,27,.14);
+  cursor:pointer;
 }
 .brand .name{font-size:10px;color:var(--sidebar-text);opacity:.9;margin-top:5px;line-height:1.3;word-break:break-all}
-.nav{display:flex;flex-direction:column;gap:3px;padding:0 2px}
+/* 窄轨导航：业务入口在上，设置沉底；线性图标统一 20×20 / 1.8 描边 / 统一间距 */
+.nav{display:flex;flex-direction:column;gap:3px;padding:0 2px;flex:1}
 .nav button{
-  border:none;background:transparent;font-family:inherit;
+  border:1px solid transparent;background:transparent;font-family:inherit;
   padding:9px 2px;border-radius:var(--radius-s);
   color:var(--sidebar-text);font-size:11px;line-height:1.3;
-  position:relative;
+  display:flex;flex-direction:column;align-items:center;gap:3px;
 }
-.nav button .ico{display:block;font-size:20px;margin-bottom:3px}
-/* 激活项：白卡 + 左侧 3px 品牌条 —— 安静而明确 */
+.nav button:last-child{margin-top:auto}   /* 设置（系统入口）沉底 */
+.nav button .ico{display:flex;align-items:center;justify-content:center;width:24px;height:24px}
+.nav button .ico svg{width:20px;height:20px;display:block}
+/* 当前位置：高对比底色（鸭橙块 + 白图标）—— 参考图 Parts 同款 */
 .nav button.on{
-  background:var(--sidebar-active);color:var(--text);
-  box-shadow:var(--shadow);border:1px solid var(--line);
-}
-.nav button.on::before{
-  content:'';position:absolute;left:-2px;top:20%;bottom:20%;width:3px;
-  border-radius:2px;background:var(--accent);
+  background:var(--accent);color:#fff;border-color:transparent;
+  box-shadow:0 1px 3px rgba(34,32,27,.14);font-weight:600;
 }
 @media (hover:hover){
-  .nav button:not(.on):hover{background:rgba(34,32,27,.05)}
+  .nav button:not(.on):hover{background:rgba(34,32,27,.05);color:var(--text)}
 }
 
 /* ==== 内容区 ==== */
@@ -346,13 +346,13 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);
 
   <!-- ==== 侧边栏 START ==== -->
   <aside class="side">
+    <nav class="nav" id="nav">
+      <!-- 由 App.routes 自动渲染：业务入口在上，设置沉底 -->
+    </nav>
     <div class="brand">
-      <img class="avatar" src="avatar.jpg" alt="XZL">
+      <img class="avatar" src="avatar.jpg" alt="设置" title="设置" onclick="App.go('settings')">
       <div class="name">ZHANG-52-XZL</div>
     </div>
-    <nav class="nav" id="nav">
-      <!-- 由 App.routes 自动渲染 -->
-    </nav>
   </aside>
   <!-- ==== 侧边栏 END ==== -->
 
@@ -1029,18 +1029,30 @@ const UI = {
    App · 路由与启动
    ═══════════════════════════════════════════════════════════ */
 const App = {
+  /* 侧栏图标：线性 SVG（Lucide 风格，1.8 描边），icon 字段存 path，渲染时包上 svg 壳 */
   routes: [
-    { id:'todos',     icon:'✅', name:'待办',    onShow: () => Todos.render()     },
-    { id:'memo',      icon:'📝', name:'备忘录',  onShow: () => Memo.render()      },
-    { id:'notes',     icon:'📒', name:'笔记',    onShow: () => Notes.render()     },
-    { id:'study',     icon:'🔥', name:'打卡',    onShow: () => { Study.render(); Water.render(); } },
-    { id:'travel',    icon:'✈️', name:'足迹',    onShow: () => { Travel.render(); Globe.wake(); } },
-    { id:'countdown', icon:'💕', name:'恋爱时长',  onShow: () => Countdown.render() },
-    { id:'news',      icon:'📡', name:'资讯',    onShow: () => Info.tab(Info.cur) },
-    { id:'chat',      icon:'💬', name:'问答',    onShow: () => Chat.render()      },
-    { id:'recap',     icon:'📊', name:'复盘',    onShow: () => Recap.render()     },
-    { id:'stock',     icon:'📈', name:'股市',    onShow: () => Stock.show()       },
-    { id:'settings',  icon:'⚙️', name:'设置',    onShow: () => Settings.render()  }
+    { id:'todos',     icon:'<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+                      name:'待办',      onShow: () => Todos.render()     },
+    { id:'memo',      icon:'<path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11l5-5V5a2 2 0 0 0-2-2Z"/><path d="M15 21v-4a2 2 0 0 1 2-2h4"/>',
+                      name:'备忘录',    onShow: () => Memo.render()      },
+    { id:'notes',     icon:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+                      name:'笔记',      onShow: () => Notes.render()     },
+    { id:'study',     icon:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+                      name:'打卡',      onShow: () => { Study.render(); Water.render(); } },
+    { id:'travel',    icon:'<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+                      name:'足迹',      onShow: () => { Travel.render(); Globe.wake(); } },
+    { id:'countdown', icon:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+                      name:'恋爱时长',  onShow: () => Countdown.render() },
+    { id:'news',      icon:'<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><rect width="8" height="4" x="10" y="6" rx="1"/><path d="M18 14h-8"/><path d="M15 18h-5"/>',
+                      name:'资讯',      onShow: () => Info.tab(Info.cur) },
+    { id:'chat',      icon:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+                      name:'问答',      onShow: () => Chat.render()      },
+    { id:'recap',     icon:'<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+                      name:'复盘',      onShow: () => Recap.render()     },
+    { id:'stock',     icon:'<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+                      name:'股市',      onShow: () => Stock.show()       },
+    { id:'settings',  icon:'<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+                      name:'设置',      onShow: () => Settings.render()  }
   ],
 
   go(id){
@@ -1057,10 +1069,11 @@ const App = {
   init(){
     Store.migrate();          // 旧版数据补齐 id，无感升级
     if (Store.storageUnavailable) this.warnStorage();
-    // 渲染侧边栏
+    // 渲染侧边栏：业务入口在上（前 10 项），设置沉底；线性图标统一 20px/1.8 描边
+    const icoSvg = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
     document.getElementById('nav').innerHTML = this.routes.map(r =>
       `<button data-id="${r.id}" onclick="App.go('${r.id}')">
-         <span class="ico">${r.icon}</span>${r.name}
+         <span class="ico">${icoSvg(r.icon)}</span>${r.name}
        </button>`).join('');
 
     // 回到上次看的那一页
